@@ -19,7 +19,7 @@ body{margin:0;background:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMa
 .btn-dark{background:#0f172a;color:#fff;border-color:#0f172a}
 .btn-danger{color:#b91c1c;border-color:#fecaca}
 .btn-sm{padding:4px 9px;font-size:12px}
-.btn-link{border:none;background:none;color:#0f172a;text-decoration:underline;padding:4px}
+.btn-link{border:none;background:none;color:#0f172a;text-decoration:underline;padding:4px;cursor:pointer}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 input,textarea,select{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font-size:14px;background:#fff;color:#0f172a}
 textarea{resize:vertical}
@@ -89,6 +89,7 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     pollTimer: null
   };
   window.state = state;
+
   function esc(s){
     return String(s==null?'':s).replace(/[&<>"']/g,function(c){
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
@@ -194,7 +195,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     return api('/rest/v1/profiles?id=eq.'+encodeURIComponent(uidStr)+'&select=*').then(function(arr){
       if(arr&&arr[0]){ state.profile=arr[0]; state.tab=(arr[0].is_admin||arr[0].is_sub_admin)?'tasks-admin':'tasks'; }
       else{
-        // 兼容触发器还没生成时
         return api('/rest/v1/profiles',{method:'POST',json:{id:uidStr,email:state.user.email},headers:{'Prefer':'return=representation'}}).then(function(r2){
           state.profile=(r2&&r2[0])||{id:uidStr,email:state.user.email,is_admin:false,is_sub_admin:false};
           state.tab='tasks';
@@ -219,7 +219,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     if(state.pollTimer){clearInterval(state.pollTimer);state.pollTimer=null;}
   }
 
-  // 路由加载
   function enterApp(){
     stopPoll();
     state.loading=false;
@@ -253,7 +252,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     }).catch(function(e){ alert(e.message); });
   }
 
-  // 打开任务答题
   function openTaskForAnswer(t){
     state.openTask=t; state.myResp=null; state.answers={};
     state.startForm={real_name:'',student_id:''};
@@ -318,7 +316,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     }).catch(function(e){ alert(e.message); });
   }
 
-  // 管理员题目管理
   function openQsManager(t){
     state.qsTask=t; state.qsList=[];
     api('/rest/v1/questions?task_id=eq.'+encodeURIComponent(t.id)+'&select=*&order=position.asc').then(function(qs){
@@ -392,7 +389,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     }).catch(function(e){alert(e.message);});
   }
 
-  // 管理员任务
   function saveTask(){
     var f=state.editTask; if(!f.title.trim()){alert('请填写标题');return;}
     var payload={
@@ -410,14 +406,12 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     api('/rest/v1/tasks?id=eq.'+encodeURIComponent(id),{method:'DELETE'}).then(loadAdminTasks);
   }
 
-  // 管理员用户/副管理员
   function toggleSub(u){
     api('/rest/v1/profiles?id=eq.'+encodeURIComponent(u.id),{
       method:'PATCH',json:{is_sub_admin:!u.is_sub_admin}
     }).then(loadUsers);
   }
 
-  // 报告 + 轮询实时
   function loadReportTasks(){
     api('/rest/v1/tasks?select=*&order=created_at.desc').then(function(list){
       state.tasks=list||[];
@@ -436,7 +430,8 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     ]).then(function(arr){
       state.reportQuestions=arr[0]||[];
       state.reportResponses=arr[1]||[];
-      render();
+      var __ae=document.activeElement;
+      if(!__ae||__ae.tagName!=='INPUT') render();
     }).catch(function(){});
   }
   function startReportPoll(){
@@ -486,7 +481,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     a.click(); URL.revokeObjectURL(a.href);
   }
 
-  // ======= 渲染 =======
   function render(){
     if(!state.sbKey){
       app.innerHTML =
@@ -503,8 +497,19 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     if(!state.profile){ app.innerHTML='<div style="padding:40px;text-align:center;color:#64748b">正在准备账户…</div>'; return; }
 
     var isStaff=state.profile.is_admin||state.profile.is_sub_admin;
-    if(isStaff && state.qsTask){ renderQsManager(); return; }
-    if(!isStaff && state.openTask){ renderAnswer(); return; }
+    if(isStaff && state.qsTask){
+      var qsHtml=renderQsManager();
+      if(state.editQ) qsHtml+=renderQModal();
+      if(state.galleryOpen) qsHtml+=renderGalleryModal();
+      app.innerHTML=qsHtml;
+      return;
+    }
+    if(!isStaff && state.openTask){
+      var ansHtml=renderAnswer();
+      if(state.detailQ) ansHtml+=renderDetailModal();
+      app.innerHTML=ansHtml;
+      return;
+    }
 
     var html='<div class="hdr"><div class="h1">问卷任务系统</div><div style="display:flex;gap:6px;align-items:center">'+
       (state.profile.is_admin?'<span class="badge">主管理员</span>':'')+
@@ -530,7 +535,9 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
     if(state.galleryOpen) html+=renderGalleryModal();
     if(state.detailQ) html+=renderDetailModal();
 
+    var __sy=window.scrollY;
     app.innerHTML=html;
+    window.scrollTo(0,__sy);
   }
 
   function renderAuth(){
@@ -761,7 +768,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
       '</div></div></div>';
   }
 
-  // ======= 全局事件 =======
   window.__saveKey=function(){
     var v=document.getElementById('keyInput').value.trim();
     if(v.length<20){document.getElementById('keyErr').textContent='密钥长度不对，请复制完整 anon public 密钥';return;}
@@ -819,7 +825,6 @@ label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
   window.__setDeadline=setUserDeadline;
   window.__exportCSV=exportCSV;
 
-  // 启动
   function bootSession(){
     state.loading=true;
     if(!state.sbKey){ state.loading=false; render(); return; }
