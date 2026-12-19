@@ -5,833 +5,959 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>问卷任务系统</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <style>body { background: #f8fafc; }</style>
+  <style>
+    body{background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+    .fallback-btn{padding:8px 14px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:14px;}
+  </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root" style="padding:16px;color:#334155;font-size:14px;">正在加载页面脚本…</div>
+<script>
+(function () {
+  var rootEl = document.getElementById('root');
+  var PROJECT_URL = 'https://fcttnoiwjhtmmjultsfo.supabase.co';
+  var STORAGE_KEY = 'survey_sb_key';
 
-<script type="text/babel" data-presets="react">
-const { useEffect, useMemo, useState } = React;
+  var cdn = {
+    react: [
+      'https://cdn.staticfile.net/react/18.2.0/umd/react.production.min.js',
+      'https://cdn.bootcdn.net/ajax/libs/react/18.2.0/umd/react.production.min.js',
+      'https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js',
+      'https://unpkg.com/react@18/umd/react.production.min.js'
+    ],
+    reactDom: [
+      'https://cdn.staticfile.net/react-dom/18.2.0/umd/react-dom.production.min.js',
+      'https://cdn.bootcdn.net/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js',
+      'https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js',
+      'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js'
+    ],
+    supabase: [
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+      'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+      'https://cdn.bootcdn.net/ajax/libs/supabase-js/2.45.4/supabase.min.js'
+    ]
+  };
 
-/* ============ 配置区 ============ */
-const SUPABASE_URL = 'https://fcttnoiwjhtmmjultsfo.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjdHRub2l3amh0bW1qdWx0c2ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NzI4NzMsImV4cCI6MjExMzI0ODg3M30.fOGznjPw7ppZq30e19DuRPhdiFGJ4am2le-PQYQT5r4';
-/* ================================ */
+  function loadFirst(urls, check, done) {
+    if (check()) return done(null);
+    var i = 0;
+    function next() {
+      if (i >= urls.length) return done(new Error('脚本加载失败，请切换网络后刷新'));
+      var s = document.createElement('script');
+      s.src = urls[i++];
+      s.async = false;
+      s.onload = function () { check() ? done(null) : next(); };
+      s.onerror = next;
+      document.head.appendChild(s);
+    }
+    next();
+  }
 
-const { createClient } = window.supabase;
-const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'survey-app-auth' }
-});
+  loadFirst(cdn.react, function () { return !!window.React; }, function (e1) {
+    if (e1) { rootEl.innerHTML = '<div style="color:#b91c1c;">React 加载失败，请用 4G/5G 或换网络刷新。</div>'; return; }
+    loadFirst(cdn.reactDom, function () { return !!window.ReactDOM; }, function (e2) {
+      if (e2) { rootEl.innerHTML = '<div style="color:#b91c1c;">ReactDOM 加载失败，请刷新。</div>'; return; }
+      loadFirst(cdn.supabase, function () { return !!window.supabase; }, function (e3) {
+        if (e3) { rootEl.innerHTML = '<div style="color:#b91c1c;">Supabase SDK 加载失败，请刷新。</div>'; return; }
+        startApp();
+      });
+    });
+  });
 
-const uid = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now());
-const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const toLocalInput = (d) => {
-  if (!d) return '';
-  const dt = new Date(d);
-  const p = n => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
-};
+  function startApp() {
+    var h = React.createElement;
+    var useEffect = React.useEffect;
+    var useMemo = React.useMemo;
+    var useState = React.useState;
 
-function computeVisible(questions, answers) {
-  const byId = new Map(questions.map(q => [q.id, q]));
-  const referenced = new Set();
-  questions.forEach(q => (q.options || []).forEach(o => {
-    if (o.next_question_id) referenced.add(o.next_question_id);
-  }));
-  const roots = questions.filter(q => !referenced.has(q.id));
-  const visible = new Set();
-  const queue = [...roots];
-  let guard = 0;
-  while (queue.length && guard++ < 5000) {
-    const q = queue.shift();
-    if (visible.has(q.id)) continue;
-    visible.add(q.id);
-    const chosen = answers[q.id];
-    if (chosen) {
-      const opt = (q.options || []).find(o => o.id === chosen);
-      if (opt?.next_question_id) {
-        const nx = byId.get(opt.next_question_id);
-        if (nx) queue.push(nx);
+    var savedKey = (localStorage.getItem(STORAGE_KEY) || '').trim();
+
+    function KeySetup() {
+      var _a = useState(savedKey), val = _a[0], setVal = _a[1];
+      var _b = useState(''), err = _b[0], setErr = _b[1];
+      function save() {
+        var k = val.trim();
+        if (k.length < 20 || k.indexOf('eyJ') !== 0 && k.indexOf('sb_publishable_') !== 0) {
+          setErr('请粘贴完整的 anon public 密钥（通常以 eyJ 开头，或 sb_publishable_ 开头）');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY, k);
+        location.reload();
       }
+      return h('div', { className: 'min-h-screen flex items-center justify-center p-4' },
+        h('div', { className: 'bg-white border border-slate-200 rounded-xl w-full max-w-md p-5 space-y-3' },
+          h('div', { className: 'font-semibold text-base' }, '最后一步：粘贴 Supabase 密钥'),
+          h('p', { className: 'text-xs text-slate-600 leading-relaxed' },
+            '去 Supabase 左侧 Project Settings → API Keys → View legacy API keys，复制 anon public 密钥粘到这里。只需粘贴一次，以后自动记住。'
+          ),
+          h('textarea', {
+            rows: 3,
+            className: 'w-full border border-slate-300 rounded-md p-2 text-xs',
+            placeholder: '粘贴 eyJ 开头的那一长串密钥',
+            value: val,
+            onChange: function (e) { setVal(e.target.value); }
+          }),
+          err ? h('div', { className: 'text-xs text-red-500' }, err) : null,
+          h('button', {
+            onClick: save,
+            className: 'w-full bg-slate-900 text-white rounded-md py-2 text-sm font-medium'
+          }, '保存并进入网站')
+        )
+      );
     }
-  }
-  return visible;
-}
 
-function Center({ children }) {
-  return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{children}</div>;
-}
-function Badge({ children, tone }) {
-  const cls = tone === 'gray' ? 'bg-slate-100 text-slate-600' : 'bg-slate-900 text-white';
-  return <span className={`px-2 py-0.5 rounded text-xs font-medium ${cls}`}>{children}</span>;
-}
-function Card({ children, className = '' }) {
-  return <div className={`bg-white border border-slate-200 rounded-xl ${className}`}>{children}</div>;
-}
-function Btn({ children, onClick, variant = 'solid', size = 'md', disabled, type = 'button', className = '' }) {
-  const base = 'rounded-md font-medium transition disabled:opacity-50 disabled:cursor-not-allowed';
-  const sz = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm';
-  const variants = {
-    solid: 'bg-slate-900 text-white hover:bg-slate-700',
-    outline: 'border border-slate-300 text-slate-700 hover:bg-slate-50',
-    ghost: 'text-slate-600 hover:bg-slate-100',
-    link: 'text-slate-700 underline underline-offset-2 hover:text-slate-900'
-  };
-  return <button type={type} disabled={disabled} onClick={onClick} className={`${base} ${sz} ${variants[variant]} ${className}`}>{children}</button>;
-}
-function Input(props) {
-  return <input {...props} className={`w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none ${props.className || ''}`} />;
-}
-function Textarea(props) {
-  return <textarea {...props} className={`w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none ${props.className || ''}`} />;
-}
-function Modal({ open, onClose, title, children, wide }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className={`bg-white rounded-xl w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[85vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-4 py-3 border-b sticky top-0 bg-white rounded-t-xl">
-          <div className="font-semibold text-sm">{title}</div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-lg leading-none">×</button>
-        </div>
-        <div className="p-4">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-function AuthPage() {
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true); setMsg('');
-    const { data, error } = mode === 'login'
-      ? await db.auth.signInWithPassword({ email, password })
-      : await db.auth.signUp({ email, password });
-    setBusy(false);
-    if (error) setMsg(error.message);
-    else if (mode === 'signup') {
-      if (data?.session) setMsg('注册成功，正在进入…');
-      else setMsg('注册成功！如开启邮箱验证，请先去邮箱点确认链接再登录。');
+    if (!savedKey) {
+      ReactDOM.createRoot(rootEl).render(h(KeySetup, null));
+      return;
     }
-  }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <div className="p-5 border-b">
-          <div className="font-semibold">{mode === 'login' ? '登录' : '注册'}</div>
-          <div className="text-xs text-slate-500 mt-1">第一个注册的用户将自动成为主管理员</div>
-        </div>
-        <form onSubmit={submit} className="p-5 space-y-3">
-          <div>
-            <label className="text-xs text-slate-600">邮箱</label>
-            <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required className="mt-1" />
-          </div>
-          <div>
-            <label className="text-xs text-slate-600">密码（至少 6 位）</label>
-            <Input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} className="mt-1" />
-          </div>
-          {msg && <p className="text-xs text-red-500">{msg}</p>}
-          <Btn type="submit" disabled={busy} className="w-full">{busy ? '请稍候…' : mode === 'login' ? '登录' : '注册'}</Btn>
-        </form>
-        <div className="px-5 pb-5 text-center">
-          <button className="text-xs text-slate-600 underline" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMsg(''); }}>
-            {mode === 'login' ? '没有账号？去注册' : '已有账号？去登录'}
-          </button>
-          <p className="mt-3 text-[11px] text-slate-400 leading-relaxed">登录状态保存在浏览器，下次打开自动免密进入。</p>
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-function TaskAnswer({ task, user, onBack }) {
-  const [loading, setLoading] = useState(true);
-  const [questions, setQuestions] = useState([]);
-  const [resp, setResp] = useState(null);
-  const [answers, setAnswers] = useState({});
-  const [form, setForm] = useState({ real_name: '', student_id: '' });
-  const [detail, setDetail] = useState(null);
-  const [err, setErr] = useState('');
-
-  useEffect(() => {
-    (async () => {
-      const [{ data: qs }, { data: r }] = await Promise.all([
-        db.from('questions').select('*').eq('task_id', task.id).order('position', { ascending: true }),
-        db.from('responses').select('*').eq('task_id', task.id).eq('user_id', user.id).maybeSingle(),
-      ]);
-      setQuestions(qs || []);
-      setResp(r || null);
-      setAnswers(r?.answers || {});
-      setLoading(false);
-    })();
-  }, [task.id, user.id]);
-
-  const deadline = resp?.deadline_override ?? task.deadline;
-  const expired = deadline ? new Date(deadline) < new Date() : false;
-  const visible = useMemo(() => computeVisible(questions, answers), [questions, answers]);
-  const shown = questions.filter(q => visible.has(q.id));
-
-  async function start() {
-    if (!form.real_name.trim() || !form.student_id.trim()) { setErr('请填写真实姓名和学号'); return; }
-    const { data, error } = await db.from('responses').insert({
-      task_id: task.id, user_id: user.id,
-      real_name: form.real_name.trim(), student_id: form.student_id.trim(), answers: {}
-    }).select().single();
-    if (error) { setErr(error.message); return; }
-    setResp(data); setAnswers({}); setErr('');
-  }
-
-  async function pick(qid, oid) {
-    if (expired) return;
-    const next = { ...answers, [qid]: oid };
-    const vis = computeVisible(questions, next);
-    const cleaned = {};
-    Object.keys(next).forEach(k => { if (vis.has(k)) cleaned[k] = next[k]; });
-    setAnswers(cleaned);
-    await db.from('responses').update({ answers: cleaned }).eq('id', resp.id);
-  }
-
-  if (loading) return <div className="text-sm text-slate-500">加载中…</div>;
-
-  if (!resp) {
-    return (
-      <div className="max-w-lg">
-        <Btn variant="ghost" size="sm" onClick={onBack}>← 返回</Btn>
-        <Card className="mt-3">
-          <div className="p-5 border-b">
-            <div className="font-semibold">{task.title}</div>
-            {task.description && <div className="text-xs text-slate-500 mt-1">{task.description}</div>}
-          </div>
-          <div className="p-5 space-y-3">
-            <p className="text-sm text-slate-600">开始答题前请填写真实姓名与学号。</p>
-            <div>
-              <label className="text-xs text-slate-600">真实姓名</label>
-              <Input value={form.real_name} onChange={e => setForm({ ...form, real_name: e.target.value })} className="mt-1" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">学号</label>
-              <Input value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })} className="mt-1" />
-            </div>
-            {err && <p className="text-xs text-red-500">{err}</p>}
-            <Btn onClick={start} disabled={expired} className="w-full">开始答题</Btn>
-            {expired && <p className="text-xs text-red-500">该任务已截止，无法开始。</p>}
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4 max-w-2xl">
-      <div className="flex items-center justify-between">
-        <Btn variant="ghost" size="sm" onClick={onBack}>← 返回</Btn>
-        <div className="text-xs text-slate-500">
-          {resp.real_name} · {resp.student_id} · {expired ? '已截止（只读）' : `截止 ${deadline ? new Date(deadline).toLocaleString() : '不限时'}`}
-        </div>
-      </div>
-      <h2 className="text-lg font-semibold">{task.title}</h2>
-      {expired && <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">已过截止时间，当前仅可查看，无法修改选项。</div>}
-      {shown.length === 0 && <p className="text-sm text-slate-500">该任务暂无题目。</p>}
-      {shown.map((q, i) => (
-        <Card key={q.id}>
-          <div className="p-4 border-b flex items-start justify-between gap-2">
-            <div className="font-medium text-sm">{i + 1}. {q.text}</div>
-            {(q.detail_text || (q.detail_images || []).length > 0) && (
-              <Btn size="sm" variant="link" onClick={() => setDetail(q)}>查看详情</Btn>
-            )}
-          </div>
-          <div className="p-4 space-y-2">
-            {(q.options || []).map((opt, j) => {
-              const active = answers[q.id] === opt.id;
-              return (
-                <button key={opt.id} disabled={expired} onClick={() => pick(q.id, opt.id)}
-                  className={`w-full text-left text-sm px-3 py-2 rounded-md border transition ${
-                    active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 hover:border-slate-400'
-                  } ${expired ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                  {String.fromCharCode(65 + j)}. {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      ))}
-      <Modal open={!!detail} onClose={() => setDetail(null)} title="题目详情">
-        {detail?.detail_text && <p className="text-sm whitespace-pre-wrap text-slate-700 mb-3">{detail.detail_text}</p>}
-        <div className="grid grid-cols-2 gap-2">
-          {(detail?.detail_images || []).map(u => (
-            <img key={u} src={u} className="w-full h-36 object-cover rounded border" />
-          ))}
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
-function UserTasks({ user }) {
-  const [tasks, setTasks] = useState([]);
-  const [open, setOpen] = useState(null);
-  const [respMap, setRespMap] = useState({});
-
-  useEffect(() => {
-    db.from('tasks').select('*').order('created_at', { ascending: false })
-      .then(({ data }) => setTasks(data || []));
-    db.from('responses').select('task_id, deadline_override').eq('user_id', user.id)
-      .then(({ data }) => {
-        const m = {};
-        (data || []).forEach(r => { m[r.task_id] = r; });
-        setRespMap(m);
+    var db;
+    try {
+      db = window.supabase.createClient(PROJECT_URL, savedKey, {
+        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'survey-app-auth' }
       });
-  }, [user.id]);
+    } catch (err) {
+      localStorage.removeItem(STORAGE_KEY);
+      ReactDOM.createRoot(rootEl).render(h(KeySetup, null));
+      return;
+    }
 
-  if (open) return <TaskAnswer task={open} user={user} onBack={() => setOpen(null)} />;
+    function uid() {
+      return (window.crypto && window.crypto.randomUUID)
+        ? window.crypto.randomUUID()
+        : 'id-' + Math.random().toString(36).slice(2) + Date.now();
+    }
+    function csvEscape(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    function toLocalInput(d) {
+      if (!d) return '';
+      var dt = new Date(d);
+      function p(n){ return String(n).padStart(2, '0'); }
+      return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + 'T' + p(dt.getHours()) + ':' + p(dt.getMinutes());
+    }
+    function computeVisible(questions, answers) {
+      var byId = new Map(questions.map(function (q) { return [q.id, q]; }));
+      var refd = new Set();
+      questions.forEach(function (q) {
+        (q.options || []).forEach(function (o) { if (o.next_question_id) refd.add(o.next_question_id); });
+      });
+      var roots = questions.filter(function (q) { return !refd.has(q.id); });
+      var vis = new Set();
+      var queue = roots.slice();
+      var guard = 0;
+      while (queue.length && guard++ < 5000) {
+        var q = queue.shift();
+        if (vis.has(q.id)) continue;
+        vis.add(q.id);
+        var chosen = answers[q.id];
+        if (chosen) {
+          var opt = (q.options || []).find(function (o) { return o.id === chosen; });
+          if (opt && opt.next_question_id) {
+            var nx = byId.get(opt.next_question_id);
+            if (nx) queue.push(nx);
+          }
+        }
+      }
+      return vis;
+    }
 
-  return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold">任务列表</h2>
-      {tasks.length === 0 && <p className="text-sm text-slate-500">暂无任务</p>}
-      {tasks.map(t => {
-        const dl = respMap[t.id]?.deadline_override ?? t.deadline;
-        const expired = dl ? new Date(dl) < new Date() : false;
-        return (
-          <Card key={t.id} className="cursor-pointer hover:shadow-sm">
-            <div className="p-4 flex items-center justify-between" onClick={() => setOpen(t)}>
-              <div>
-                <div className="font-medium text-sm">{t.title}</div>
-                <div className="text-xs text-slate-500 mt-1">截止：{dl ? new Date(dl).toLocaleString() : '不限时'}</div>
-              </div>
-              <Badge tone={expired ? 'gray' : undefined}>{expired ? '已截止' : '进行中'}</Badge>
-            </div>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
+    function Center(props) {
+      return h('div', { className: 'min-h-screen flex items-center justify-center p-6 text-center text-slate-600 text-sm' }, props.children);
+    }
+    function Card(props) {
+      return h('div', { className: 'bg-white border border-slate-200 rounded-xl ' + (props.className || '') }, props.children);
+    }
+    function Badge(props) {
+      return h('span', { className: 'px-2 py-0.5 rounded text-xs font-medium ' + (props.gray ? 'bg-slate-100 text-slate-600' : 'bg-slate-900 text-white') }, props.children);
+    }
+    function Btn(props) {
+      var base = 'rounded-md font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ';
+      var sz = props.size === 'sm' ? 'px-2.5 py-1 text-xs ' : 'px-3.5 py-2 text-sm ';
+      var v = props.variant === 'outline' ? 'border border-slate-300 text-slate-700 hover:bg-slate-50 '
+        : props.variant === 'ghost' ? 'text-slate-600 hover:bg-slate-100 '
+        : props.variant === 'link' ? 'text-slate-700 underline underline-offset-2 '
+        : 'bg-slate-900 text-white hover:bg-slate-700 ';
+      return h('button', {
+        type: props.type || 'button',
+        disabled: props.disabled,
+        onClick: props.onClick,
+        className: base + sz + v + (props.className || '')
+      }, props.children);
+    }
+    function Input(props) {
+      return h('input', Object.assign({}, props, { className: 'w-full border border-slate-300 rounded-md px-3 py-2 text-sm ' + (props.className || '') }));
+    }
+    function Textarea(props) {
+      return h('textarea', Object.assign({}, props, { className: 'w-full border border-slate-300 rounded-md px-3 py-2 text-sm ' + (props.className || '') }));
+    }
+    function Modal(props) {
+      if (!props.open) return null;
+      return h('div', { className: 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4', onClick: props.onClose },
+        h('div', {
+          className: 'bg-white rounded-xl w-full ' + (props.wide ? 'max-w-2xl' : 'max-w-lg') + ' max-h-[85vh] overflow-y-auto',
+          onClick: function (e) { e.stopPropagation(); }
+        },
+          h('div', { className: 'flex items-center justify-between px-4 py-3 border-b sticky top-0 bg-white rounded-t-xl' },
+            h('div', { className: 'font-semibold text-sm' }, props.title),
+            h('button', { onClick: props.onClose, className: 'text-slate-400 hover:text-slate-700 text-lg leading-none' }, '×')
+          ),
+          h('div', { className: 'p-4' }, props.children)
+        )
+      );
+    }
 
-function QuestionManager({ task, onBack }) {
-  const [qs, setQs] = useState([]);
-  const [edit, setEdit] = useState(null);
-  const [galleryOpen, setGalleryOpen] = useState(false);
-  const [galleryUrls, setGalleryUrls] = useState([]);
+    function AuthPage() {
+      var _a = useState('login'), mode = _a[0], setMode = _a[1];
+      var _b = useState(''), email = _b[0], setEmail = _b[1];
+      var _c = useState(''), password = _c[0], setPassword = _c[1];
+      var _d = useState(''), msg = _d[0], setMsg = _d[1];
+      var _e = useState(false), busy = _e[0], setBusy = _e[1];
 
-  const load = () => db.from('questions').select('*').eq('task_id', task.id).order('position')
-    .then(({ data }) => setQs(data || []));
-  useEffect(() => { load(); }, [task.id]);
+      function submit(ev) {
+        ev.preventDefault();
+        setBusy(true); setMsg('');
+        var p = mode === 'login'
+          ? db.auth.signInWithPassword({ email: email, password: password })
+          : db.auth.signUp({ email: email, password: password });
+        p.then(function (res) {
+          setBusy(false);
+          if (res.error) { setMsg(res.error.message); return; }
+          if (mode === 'signup') {
+            if (res.data && res.data.session) setMsg('注册成功，正在进入…');
+            else setMsg('注册成功！如开启了邮箱验证，请先去邮箱点确认链接再登录。');
+          }
+        }).catch(function (err) {
+          setBusy(false); setMsg(err.message || String(err));
+        });
+      }
 
-  function newQuestion() {
-    setEdit({ text: '', options: [{ id: uid(), label: '', next_question_id: '' }], detail_text: '', detail_images: [] });
-  }
-  function editQuestion(q) {
-    setEdit({ ...q, detail_images: q.detail_images || [], detail_text: q.detail_text || '',
-      options: (q.options?.length ? q.options : [{ id: uid(), label: '', next_question_id: '' }]) });
-  }
-
-  async function saveQuestion() {
-    if (!edit.text.trim()) { alert('请填写题目文本'); return; }
-    const payload = {
-      text: edit.text.trim(),
-      options: edit.options.filter(o => o.label.trim()).map(o => ({
-        id: o.id, label: o.label.trim(), next_question_id: o.next_question_id || null
-      })),
-      detail_text: edit.detail_text || '',
-      detail_images: edit.detail_images || [],
-    };
-    if (edit.id) await db.from('questions').update(payload).eq('id', edit.id);
-    else await db.from('questions').insert({ ...payload, task_id: task.id, position: qs.length });
-    setEdit(null); load();
-  }
-
-  async function removeQuestion(id) {
-    if (!confirm('删除该题目？')) return;
-    await db.from('questions').delete().eq('id', id);
-    load();
-  }
-
-  async function handleUpload(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const path = `${Date.now()}_${file.name.replace(/[^\w.-]/g, '_')}`;
-    const { error } = await db.storage.from('question-images').upload(path, file);
-    e.target.value = '';
-    if (error) { alert(error.message); return; }
-    const url = db.storage.from('question-images').getPublicUrl(path).data.publicUrl;
-    setEdit({ ...edit, detail_images: [...(edit.detail_images || []), url] });
-  }
-
-  async function openGallery() {
-    const { data } = await db.storage.from('question-images').list('', { limit: 200 });
-    const urls = (data || []).filter(f => f.name && !f.name.startsWith('.')).map(f =>
-      db.storage.from('question-images').getPublicUrl(f.name).data.publicUrl);
-    setGalleryUrls(urls);
-    setGalleryOpen(true);
-  }
-
-  return (
-    <div className="space-y-4">
-      <Btn variant="ghost" size="sm" onClick={onBack}>← 返回任务列表</Btn>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">{task.title} · 题目管理</h2>
-        <Btn size="sm" onClick={newQuestion}>新增题目</Btn>
-      </div>
-      {qs.length === 0 && <p className="text-sm text-slate-500">还没有题目</p>}
-      {qs.map((q, i) => (
-        <Card key={q.id}>
-          <div className="p-3 flex justify-between gap-2">
-            <div>
-              <div className="font-medium text-sm">{i + 1}. {q.text}</div>
-              <div className="text-xs text-slate-500 mt-1">
-                {(q.options || []).length} 个选项{(q.detail_images || []).length ? ` · ${q.detail_images.length} 张详情图` : ''}
-              </div>
-            </div>
-            <div className="flex gap-1 shrink-0">
-              <Btn size="sm" variant="outline" onClick={() => editQuestion(q)}>编辑</Btn>
-              <Btn size="sm" variant="ghost" onClick={() => removeQuestion(q.id)}>删除</Btn>
-            </div>
-          </div>
-        </Card>
-      ))}
-
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? '编辑题目' : '新增题目'} wide>
-        {edit && (
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-slate-600">题目文本</label>
-              <Textarea rows={2} value={edit.text} onChange={e => setEdit({ ...edit, text: e.target.value })} className="mt-1" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">选项（“跳转”用于选中后显示另一个问题）</label>
-              <div className="space-y-2 mt-1">
-                {edit.options.map((o, idx) => (
-                  <div key={o.id} className="flex gap-2 items-center">
-                    <span className="text-xs w-5 text-slate-500">{String.fromCharCode(65 + idx)}</span>
-                    <Input value={o.label} placeholder="选项文字"
-                      onChange={e => setEdit({ ...edit, options: edit.options.map(x => x.id === o.id ? { ...x, label: e.target.value } : x) })} />
-                    <select className="border border-slate-300 rounded-md h-9 px-2 text-xs max-w-[140px]"
-                      value={o.next_question_id || ''}
-                      onChange={e => setEdit({ ...edit, options: edit.options.map(x => x.id === o.id ? { ...x, next_question_id: e.target.value } : x) })}>
-                      <option value="">不跳转</option>
-                      {qs.filter(q => q.id !== edit.id).map(q => (
-                        <option key={q.id} value={q.id}>{q.text.slice(0, 16)}</option>
-                      ))}
-                    </select>
-                    <Btn size="sm" variant="ghost" onClick={() => setEdit({ ...edit, options: edit.options.filter(x => x.id !== o.id) })}>删</Btn>
-                  </div>
-                ))}
-              </div>
-              <Btn size="sm" variant="outline" className="mt-2"
-                onClick={() => setEdit({ ...edit, options: [...edit.options, { id: uid(), label: '', next_question_id: '' }] })}>
-                添加选项
-              </Btn>
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">详情文字（显示在图片上方）</label>
-              <Textarea rows={3} value={edit.detail_text || ''} onChange={e => setEdit({ ...edit, detail_text: e.target.value })} className="mt-1" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">详情图片</label>
-              <div className="flex gap-2 items-center mt-1 flex-wrap">
-                {(edit.detail_images || []).map(u => (
-                  <div key={u} className="relative">
-                    <img src={u} className="w-24 h-24 object-cover rounded border" />
-                    <button onClick={() => setEdit({ ...edit, detail_images: edit.detail_images.filter(x => x !== u) })}
-                      className="absolute -top-1 -right-1 bg-white border rounded-full w-5 h-5 text-xs leading-none">×</button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2 mt-2">
-                <label className="text-xs border border-slate-300 rounded-md px-3 py-1.5 cursor-pointer hover:bg-slate-50">
-                  上传图片
-                  <input type="file" accept="image/*" className="hidden" onChange={handleUpload} />
-                </label>
-                <Btn size="sm" variant="outline" onClick={openGallery}>从图库选择</Btn>
-              </div>
-            </div>
-            <Btn onClick={saveQuestion} className="w-full">保存题目</Btn>
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={galleryOpen} onClose={() => setGalleryOpen(false)} title="图库" wide>
-        {galleryUrls.length === 0 && <p className="text-sm text-slate-500">图库为空，请先上传图片</p>}
-        <div className="grid grid-cols-3 gap-2">
-          {galleryUrls.map(u => (
-            <img key={u} src={u} className="w-full h-24 object-cover rounded cursor-pointer hover:ring-2 ring-slate-900"
-              onClick={() => {
-                if (edit && !(edit.detail_images || []).includes(u)) {
-                  setEdit({ ...edit, detail_images: [...(edit.detail_images || []), u] });
+      return h('div', { className: 'min-h-screen flex items-center justify-center p-4' },
+        h(Card, { className: 'w-full max-w-sm' },
+          h('div', { className: 'p-5 border-b' },
+            h('div', { className: 'font-semibold' }, mode === 'login' ? '登录' : '注册'),
+            h('div', { className: 'text-xs text-slate-500 mt-1' }, '第一个注册的用户自动成为主管理员')
+          ),
+          h('form', { onSubmit: submit, className: 'p-5 space-y-3' },
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '邮箱'),
+              h(Input, { type: 'email', value: email, onChange: function (e) { setEmail(e.target.value); }, required: true, className: 'mt-1' })
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '密码（至少 6 位）'),
+              h(Input, { type: 'password', value: password, onChange: function (e) { setPassword(e.target.value); }, required: true, minLength: 6, className: 'mt-1' })
+            ),
+            msg ? h('p', { className: 'text-xs text-red-500' }, msg) : null,
+            h(Btn, { type: 'submit', disabled: busy, className: 'w-full' }, busy ? '请稍候…' : (mode === 'login' ? '登录' : '注册'))
+          ),
+          h('div', { className: 'px-5 pb-5 text-center space-y-2' },
+            h('button', {
+              className: 'text-xs text-slate-600 underline',
+              onClick: function () { setMode(mode === 'login' ? 'signup' : 'login'); setMsg(''); }
+            }, mode === 'login' ? '没有账号？去注册' : '已有账号？去登录'),
+            h('div', null,
+              h('button', {
+                className: 'text-[11px] text-slate-400 underline',
+                onClick: function () {
+                  localStorage.removeItem(STORAGE_KEY);
+                  location.reload();
                 }
-                setGalleryOpen(false);
-              }} />
-          ))}
-        </div>
-      </Modal>
-    </div>
-  );
-}
+              }, '更换 Supabase 密钥')
+            )
+          )
+        )
+      );
+    }
 
-function AdminTasks({ user }) {
-  const [tasks, setTasks] = useState([]);
-  const [form, setForm] = useState(null);
-  const [qsTask, setQsTask] = useState(null);
+    function TaskAnswer(props) {
+      var task = props.task;
+      var user = props.user;
+      var _a = useState(true), loading = _a[0], setLoading = _a[1];
+      var _b = useState([]), questions = _b[0], setQuestions = _b[1];
+      var _c = useState(null), resp = _c[0], setResp = _c[1];
+      var _d = useState({}), answers = _d[0], setAnswers = _d[1];
+      var _e = useState({ real_name: '', student_id: '' }), form = _e[0], setForm = _e[1];
+      var _f = useState(null), detail = _f[0], setDetail = _f[1];
+      var _g = useState(''), err = _g[0], setErr = _g[1];
 
-  const load = () => db.from('tasks').select('*').order('created_at', { ascending: false })
-    .then(({ data }) => setTasks(data || []));
-  useEffect(() => { load(); }, []);
+      useEffect(function () {
+        Promise.all([
+          db.from('questions').select('*').eq('task_id', task.id).order('position', { ascending: true }),
+          db.from('responses').select('*').eq('task_id', task.id).eq('user_id', user.id).maybeSingle()
+        ]).then(function (arr) {
+          setQuestions(arr[0].data || []);
+          setResp(arr[1].data || null);
+          setAnswers((arr[1].data && arr[1].data.answers) || {});
+          setLoading(false);
+        });
+      }, [task.id, user.id]);
 
-  async function save() {
-    if (!form.title.trim()) { alert('请填写任务标题'); return; }
-    const payload = {
-      title: form.title.trim(),
-      description: form.description || '',
-      deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
-    };
-    if (form.id) await db.from('tasks').update(payload).eq('id', form.id);
-    else await db.from('tasks').insert({ ...payload, created_by: user.id });
-    setForm(null); load();
-  }
+      var deadline = (resp && resp.deadline_override) || task.deadline;
+      var expired = deadline ? new Date(deadline) < new Date() : false;
+      var visible = useMemo(function () { return computeVisible(questions, answers); }, [questions, answers]);
+      var shown = questions.filter(function (q) { return visible.has(q.id); });
 
-  async function remove(id) {
-    if (!confirm('确定删除该任务及其所有题目与作答？')) return;
-    await db.from('tasks').delete().eq('id', id);
-    load();
-  }
+      function start() {
+        if (!form.real_name.trim() || !form.student_id.trim()) { setErr('请填写真实姓名和学号'); return; }
+        db.from('responses').insert({
+          task_id: task.id, user_id: user.id,
+          real_name: form.real_name.trim(), student_id: form.student_id.trim(), answers: {}
+        }).select().single().then(function (res) {
+          if (res.error) { setErr(res.error.message); return; }
+          setResp(res.data); setAnswers({}); setErr('');
+        });
+      }
 
-  if (qsTask) return <QuestionManager task={qsTask} onBack={() => { setQsTask(null); load(); }} />;
+      function pick(qid, oid) {
+        if (expired || !resp) return;
+        var next = Object.assign({}, answers);
+        next[qid] = oid;
+        var vis = computeVisible(questions, next);
+        var cleaned = {};
+        Object.keys(next).forEach(function (k) { if (vis.has(k)) cleaned[k] = next[k]; });
+        setAnswers(cleaned);
+        db.from('responses').update({ answers: cleaned }).eq('id', resp.id);
+      }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">任务管理</h2>
-        <Btn size="sm" onClick={() => setForm({ title: '', description: '', deadline: '' })}>新建任务</Btn>
-      </div>
-      {tasks.length === 0 && <p className="text-sm text-slate-500">暂无任务</p>}
-      {tasks.map(t => (
-        <Card key={t.id}>
-          <div className="p-4 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="font-medium text-sm">{t.title}</div>
-              {t.description && <div className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</div>}
-              <div className="text-xs text-slate-400 mt-1">截止：{t.deadline ? new Date(t.deadline).toLocaleString() : '不限时'}</div>
-            </div>
-            <div className="flex gap-1 shrink-0">
-              <Btn size="sm" variant="outline" onClick={() => setQsTask(t)}>题目管理</Btn>
-              <Btn size="sm" variant="outline" onClick={() => setForm({ id: t.id, title: t.title, description: t.description || '', deadline: toLocalInput(t.deadline) })}>编辑</Btn>
-              <Btn size="sm" variant="ghost" onClick={() => remove(t.id)}>删除</Btn>
-            </div>
-          </div>
-        </Card>
-      ))}
+      if (loading) return h('div', { className: 'text-sm text-slate-500' }, '加载中…');
 
-      <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? '编辑任务' : '新建任务'}>
-        {form && (
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-slate-600">任务标题</label>
-              <Input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} className="mt-1" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">任务描述</label>
-              <Textarea rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="mt-1" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-600">截止时间（留空表示不限时）</label>
-              <Input type="datetime-local" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} className="mt-1" />
-            </div>
-            <Btn onClick={save} className="w-full">保存</Btn>
-          </div>
-        )}
-      </Modal>
-    </div>
-  );
-}
+      if (!resp) {
+        return h('div', { className: 'max-w-lg' },
+          h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回'),
+          h(Card, { className: 'mt-3' },
+            h('div', { className: 'p-5 border-b' },
+              h('div', { className: 'font-semibold' }, task.title),
+              task.description ? h('div', { className: 'text-xs text-slate-500 mt-1' }, task.description) : null
+            ),
+            h('div', { className: 'p-5 space-y-3' },
+              h('p', { className: 'text-sm text-slate-600' }, '开始答题前请填写真实姓名与学号。'),
+              h('div', null,
+                h('label', { className: 'text-xs text-slate-600' }, '真实姓名'),
+                h(Input, { value: form.real_name, onChange: function (e) { setForm(Object.assign({}, form, { real_name: e.target.value })); }, className: 'mt-1' })
+              ),
+              h('div', null,
+                h('label', { className: 'text-xs text-slate-600' }, '学号'),
+                h(Input, { value: form.student_id, onChange: function (e) { setForm(Object.assign({}, form, { student_id: e.target.value })); }, className: 'mt-1' })
+              ),
+              err ? h('p', { className: 'text-xs text-red-500' }, err) : null,
+              h(Btn, { onClick: start, disabled: expired, className: 'w-full' }, '开始答题'),
+              expired ? h('p', { className: 'text-xs text-red-500' }, '该任务已截止，无法开始。') : null
+            )
+          )
+        );
+      }
 
-function AdminUsers() {
-  const [users, setUsers] = useState([]);
-  const load = () => db.from('profiles').select('*').order('created_at')
-    .then(({ data }) => setUsers(data || []));
-  useEffect(() => { load(); }, []);
+      return h('div', { className: 'space-y-4 max-w-2xl' },
+        h('div', { className: 'flex items-center justify-between' },
+          h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回'),
+          h('div', { className: 'text-xs text-slate-500' },
+            resp.real_name + ' · ' + resp.student_id + ' · ' +
+            (expired ? '已截止（只读）' : '截止 ' + (deadline ? new Date(deadline).toLocaleString() : '不限时'))
+          )
+        ),
+        h('h2', { className: 'text-lg font-semibold' }, task.title),
+        expired ? h('div', { className: 'text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2' }, '已过截止时间，当前仅可查看，无法修改选项。') : null,
+        shown.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '该任务暂无题目。') : null,
+        shown.map(function (q, i) {
+          return h(Card, { key: q.id },
+            h('div', { className: 'p-4 border-b flex items-start justify-between gap-2' },
+              h('div', { className: 'font-medium text-sm' }, (i + 1) + '. ' + q.text),
+              (q.detail_text || (q.detail_images && q.detail_images.length > 0))
+                ? h(Btn, { size: 'sm', variant: 'link', onClick: function () { setDetail(q); } }, '查看详情')
+                : null
+            ),
+            h('div', { className: 'p-4 space-y-2' },
+              (q.options || []).map(function (opt, j) {
+                var active = answers[q.id] === opt.id;
+                return h('button', {
+                  key: opt.id,
+                  disabled: expired,
+                  onClick: function () { pick(q.id, opt.id); },
+                  className: 'w-full text-left text-sm px-3 py-2 rounded-md border transition ' +
+                    (active ? 'border-slate-900 bg-slate-900 text-white ' : 'border-slate-200 hover:border-slate-400 ') +
+                    (expired ? 'opacity-60 cursor-not-allowed' : '')
+                }, String.fromCharCode(65 + j) + '. ' + opt.label);
+              })
+            )
+          );
+        }),
+        h(Modal, { open: !!detail, onClose: function () { setDetail(null); }, title: '题目详情' },
+          detail && detail.detail_text ? h('p', { className: 'text-sm whitespace-pre-wrap text-slate-700 mb-3' }, detail.detail_text) : null,
+          h('div', { className: 'grid grid-cols-2 gap-2' },
+            ((detail && detail.detail_images) || []).map(function (u) {
+              return h('img', { key: u, src: u, className: 'w-full h-36 object-cover rounded border' });
+            })
+          )
+        )
+      );
+    }
 
-  async function toggleSub(u) {
-    await db.from('profiles').update({ is_sub_admin: !u.is_sub_admin }).eq('id', u.id);
-    load();
-  }
+    function UserTasks(props) {
+      var user = props.user;
+      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
+      var _b = useState(null), open = _b[0], setOpen = _b[1];
+      var _c = useState({}), respMap = _c[0], setRespMap = _c[1];
 
-  return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold">用户管理</h2>
-      {users.map(u => (
-        <Card key={u.id}>
-          <div className="p-3 flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium">{u.email}</div>
-              <div className="text-xs text-slate-500 mt-0.5">注册于 {new Date(u.created_at).toLocaleString()}</div>
-            </div>
-            <div className="flex items-center gap-2">
-              {u.is_admin && <Badge>主管理员</Badge>}
-              {u.is_sub_admin && <Badge tone="gray">副管理员</Badge>}
-              {!u.is_admin && (
-                <Btn size="sm" variant="outline" onClick={() => toggleSub(u)}>
-                  {u.is_sub_admin ? '取消副管理员' : '设为副管理员'}
-                </Btn>
-              )}
-            </div>
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
+      useEffect(function () {
+        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) { setTasks(res.data || []); });
+        db.from('responses').select('task_id, deadline_override').eq('user_id', user.id).then(function (res) {
+          var m = {};
+          (res.data || []).forEach(function (r) { m[r.task_id] = r; });
+          setRespMap(m);
+        });
+      }, [user.id]);
 
-function AdminReport() {
-  const [tasks, setTasks] = useState([]);
-  const [taskId, setTaskId] = useState('');
-  const [questions, setQuestions] = useState([]);
-  const [responses, setResponses] = useState([]);
+      if (open) return h(TaskAnswer, { task: open, user: user, onBack: function () { setOpen(null); } });
 
-  useEffect(() => {
-    db.from('tasks').select('*').order('created_at', { ascending: false })
-      .then(({ data }) => {
-        setTasks(data || []);
-        if (data?.[0]) setTaskId(data[0].id);
-      });
-  }, []);
+      return h('div', { className: 'space-y-3' },
+        h('h2', { className: 'text-lg font-semibold' }, '任务列表'),
+        tasks.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无任务') : null,
+        tasks.map(function (t) {
+          var dl = (respMap[t.id] && respMap[t.id].deadline_override) || t.deadline;
+          var expired = dl ? new Date(dl) < new Date() : false;
+          return h(Card, { key: t.id, className: 'cursor-pointer hover:shadow-sm' },
+            h('div', { className: 'p-4 flex items-center justify-between', onClick: function () { setOpen(t); } },
+              h('div', null,
+                h('div', { className: 'font-medium text-sm' }, t.title),
+                h('div', { className: 'text-xs text-slate-500 mt-1' }, '截止：' + (dl ? new Date(dl).toLocaleString() : '不限时'))
+              ),
+              h(Badge, { gray: expired }, expired ? '已截止' : '进行中')
+            )
+          );
+        })
+      );
+    }
 
-  const load = async (id) => {
-    if (!id) return;
-    const [{ data: qs }, { data: rs }] = await Promise.all([
-      db.from('questions').select('*').eq('task_id', id).order('position'),
-      db.from('responses').select('*').eq('task_id', id).order('updated_at', { ascending: false }),
-    ]);
-    setQuestions(qs || []);
-    setResponses(rs || []);
-  };
-  useEffect(() => { load(taskId); }, [taskId]);
+    function QuestionManager(props) {
+      var task = props.task;
+      var _a = useState([]), qs = _a[0], setQs = _a[1];
+      var _b = useState(null), edit = _b[0], setEdit = _b[1];
+      var _c = useState(false), galleryOpen = _c[0], setGalleryOpen = _c[1];
+      var _d = useState([]), galleryUrls = _d[0], setGalleryUrls = _d[1];
 
-  useEffect(() => {
-    if (!taskId) return;
-    const ch = db.channel(`resp-${taskId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'responses', filter: `task_id=eq.${taskId}` },
-        () => load(taskId))
-      .subscribe();
-    return () => { db.removeChannel(ch); };
-  }, [taskId]);
+      function load() {
+        db.from('questions').select('*').eq('task_id', task.id).order('position').then(function (res) { setQs(res.data || []); });
+      }
+      useEffect(function () { load(); }, [task.id]);
 
-  const stats = useMemo(() => questions.map(q => {
-    const counts = {};
-    (q.options || []).forEach(o => { counts[o.id] = 0; });
-    responses.forEach(r => {
-      const v = (r.answers || {})[q.id];
-      if (v && counts[v] !== undefined) counts[v]++;
-    });
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    return { q, counts, total };
-  }), [questions, responses]);
+      function newQuestion() {
+        setEdit({ text: '', options: [{ id: uid(), label: '', next_question_id: '' }], detail_text: '', detail_images: [] });
+      }
+      function editQuestion(q) {
+        setEdit(Object.assign({}, q, {
+          detail_images: q.detail_images || [],
+          detail_text: q.detail_text || '',
+          options: (q.options && q.options.length) ? q.options : [{ id: uid(), label: '', next_question_id: '' }]
+        }));
+      }
 
-  const currentTask = tasks.find(t => t.id === taskId);
+      function saveQuestion() {
+        if (!edit.text.trim()) { alert('请填写题目文本'); return; }
+        var payload = {
+          text: edit.text.trim(),
+          options: edit.options.filter(function (o) { return o.label.trim(); }).map(function (o) {
+            return { id: o.id, label: o.label.trim(), next_question_id: o.next_question_id || null };
+          }),
+          detail_text: edit.detail_text || '',
+          detail_images: edit.detail_images || []
+        };
+        var p = edit.id
+          ? db.from('questions').update(payload).eq('id', edit.id)
+          : db.from('questions').insert(Object.assign({}, payload, { task_id: task.id, position: qs.length }));
+        p.then(function () { setEdit(null); load(); });
+      }
 
-  async function setDeadline(respId, value) {
-    const iso = value ? new Date(value).toISOString() : null;
-    await db.from('responses').update({ deadline_override: iso }).eq('id', respId);
-    load(taskId);
-  }
+      function removeQuestion(id) {
+        if (!confirm('删除该题目？')) return;
+        db.from('questions').delete().eq('id', id).then(load);
+      }
 
-  function exportCSV() {
-    const qList = questions;
-    const optLabel = (q, oid) => {
-      const idx = (q.options || []).findIndex(x => x.id === oid);
-      if (idx < 0) return '';
-      return `${String.fromCharCode(65 + idx)}. ${q.options[idx].label}`;
-    };
-    const lines = [];
-    lines.push(['真实姓名', '学号', '提交时间', '最后修改时间', '截止时间']
-      .concat(qList.map((q, i) => `Q${i + 1}: ${q.text}`)).map(csvEscape).join(','));
-    responses.forEach(r => {
-      const row = [
-        r.real_name, r.student_id,
-        new Date(r.created_at).toLocaleString(),
-        new Date(r.updated_at).toLocaleString(),
-        r.deadline_override ? new Date(r.deadline_override).toLocaleString()
-          : (currentTask?.deadline ? new Date(currentTask.deadline).toLocaleString() : '不限时'),
-      ];
-      qList.forEach(q => row.push(optLabel(q, (r.answers || {})[q.id])));
-      lines.push(row.map(csvEscape).join(','));
-    });
-    lines.push('');
-    lines.push(csvEscape('统计汇总'));
-    stats.forEach(({ q, counts, total }, i) => {
-      lines.push(csvEscape(`Q${i + 1}: ${q.text}`));
-      (q.options || []).forEach((o, j) => {
-        const c = counts[o.id] || 0;
-        const pct = total ? (c / total * 100).toFixed(1) : '0.0';
-        lines.push(`${csvEscape(String.fromCharCode(65 + j) + '. ' + o.label)},${c},${pct}%`);
-      });
-    });
-    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `报告_${currentTask?.title || 'task'}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
+      function handleUpload(e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var path = Date.now() + '_' + file.name.replace(/[^\w.-]/g, '_');
+        db.storage.from('question-images').upload(path, file).then(function (res) {
+          e.target.value = '';
+          if (res.error) { alert(res.error.message); return; }
+          var url = db.storage.from('question-images').getPublicUrl(path).data.publicUrl;
+          setEdit(Object.assign({}, edit, { detail_images: (edit.detail_images || []).concat([url]) }));
+        });
+      }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="text-lg font-semibold">数据报告</h2>
-        <div className="flex gap-2 items-center">
-          <select className="border border-slate-300 rounded-md h-9 px-2 text-sm" value={taskId} onChange={e => setTaskId(e.target.value)}>
-            <option value="">选择任务</option>
-            {tasks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-          <Btn size="sm" onClick={exportCSV} disabled={!taskId}>一键导出报告</Btn>
-        </div>
-      </div>
+      function openGallery() {
+        db.storage.from('question-images').list('', { limit: 200 }).then(function (res) {
+          var urls = (res.data || []).filter(function (f) { return f.name && f.name.indexOf('.') !== 0; }).map(function (f) {
+            return db.storage.from('question-images').getPublicUrl(f.name).data.publicUrl;
+          });
+          setGalleryUrls(urls);
+          setGalleryOpen(true);
+        });
+      }
 
-      {!taskId && <p className="text-sm text-slate-500">请先选择任务</p>}
+      return h('div', { className: 'space-y-4' },
+        h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回任务列表'),
+        h('div', { className: 'flex items-center justify-between' },
+          h('h2', { className: 'text-lg font-semibold' }, task.title + ' · 题目管理'),
+          h(Btn, { size: 'sm', onClick: newQuestion }, '新增题目')
+        ),
+        qs.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '还没有题目') : null,
+        qs.map(function (q, i) {
+          return h(Card, { key: q.id },
+            h('div', { className: 'p-3 flex justify-between gap-2' },
+              h('div', null,
+                h('div', { className: 'font-medium text-sm' }, (i + 1) + '. ' + q.text),
+                h('div', { className: 'text-xs text-slate-500 mt-1' },
+                  (q.options || []).length + ' 个选项' +
+                  ((q.detail_images && q.detail_images.length) ? ' · ' + q.detail_images.length + ' 张详情图' : '')
+                )
+              ),
+              h('div', { className: 'flex gap-1 shrink-0' },
+                h(Btn, { size: 'sm', variant: 'outline', onClick: function () { editQuestion(q); } }, '编辑'),
+                h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { removeQuestion(q.id); } }, '删除')
+              )
+            )
+          );
+        }),
 
-      {taskId && (
-        <>
-          <Card>
-            <div className="p-4 border-b font-medium text-sm">选项占比（实时更新）</div>
-            <div className="p-4 space-y-4">
-              {stats.map(({ q, counts, total }, i) => (
-                <div key={q.id}>
-                  <div className="text-sm font-medium mb-2">Q{i + 1}. {q.text}</div>
-                  {(q.options || []).map((o, j) => {
-                    const c = counts[o.id] || 0;
-                    const pct = total ? (c / total * 100) : 0;
-                    return (
-                      <div key={o.id} className="flex items-center gap-2 text-xs mb-1.5">
-                        <span className="w-40 truncate text-slate-600">{String.fromCharCode(65 + j)}. {o.label}</span>
-                        <div className="flex-1 bg-slate-100 rounded h-2 overflow-hidden">
-                          <div className="bg-slate-800 h-2 rounded transition-all" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="w-24 text-right text-slate-500">{c} 人 · {pct.toFixed(1)}%</span>
-                      </div>
+        h(Modal, { open: !!edit, onClose: function () { setEdit(null); }, title: edit && edit.id ? '编辑题目' : '新增题目', wide: true },
+          edit ? h('div', { className: 'space-y-3' },
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '题目文本'),
+              h(Textarea, { rows: 2, value: edit.text, onChange: function (e) { setEdit(Object.assign({}, edit, { text: e.target.value })); }, className: 'mt-1' })
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '选项（“跳转”用于选中后显示另一个问题）'),
+              h('div', { className: 'space-y-2 mt-1' },
+                edit.options.map(function (o, idx) {
+                  return h('div', { key: o.id, className: 'flex gap-2 items-center' },
+                    h('span', { className: 'text-xs w-5 text-slate-500' }, String.fromCharCode(65 + idx)),
+                    h(Input, {
+                      value: o.label, placeholder: '选项文字',
+                      onChange: function (e) {
+                        setEdit(Object.assign({}, edit, {
+                          options: edit.options.map(function (x) { return x.id === o.id ? Object.assign({}, x, { label: e.target.value }) : x; })
+                        }));
+                      }
+                    }),
+                    h('select', {
+                      className: 'border border-slate-300 rounded-md h-9 px-2 text-xs max-w-[140px]',
+                      value: o.next_question_id || '',
+                      onChange: function (e) {
+                        setEdit(Object.assign({}, edit, {
+                          options: edit.options.map(function (x) { return x.id === o.id ? Object.assign({}, x, { next_question_id: e.target.value }) : x; })
+                        }));
+                      }
+                    },
+                      h('option', { value: '' }, '不跳转'),
+                      qs.filter(function (q) { return q.id !== edit.id; }).map(function (q) {
+                        return h('option', { key: q.id, value: q.id }, q.text.slice(0, 16));
+                      })
+                    ),
+                    h(Btn, {
+                      size: 'sm', variant: 'ghost',
+                      onClick: function () { setEdit(Object.assign({}, edit, { options: edit.options.filter(function (x) { return x.id !== o.id; }) })); }
+                    }, '删')
+                  );
+                })
+              ),
+              h(Btn, {
+                size: 'sm', variant: 'outline', className: 'mt-2',
+                onClick: function () { setEdit(Object.assign({}, edit, { options: edit.options.concat([{ id: uid(), label: '', next_question_id: '' }]) })); }
+              }, '添加选项')
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '详情文字（显示在图片上方）'),
+              h(Textarea, { rows: 3, value: edit.detail_text || '', onChange: function (e) { setEdit(Object.assign({}, edit, { detail_text: e.target.value })); }, className: 'mt-1' })
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '详情图片'),
+              h('div', { className: 'flex gap-2 items-center mt-1 flex-wrap' },
+                (edit.detail_images || []).map(function (u) {
+                  return h('div', { key: u, className: 'relative' },
+                    h('img', { src: u, className: 'w-24 h-24 object-cover rounded border' }),
+                    h('button', {
+                      onClick: function () { setEdit(Object.assign({}, edit, { detail_images: edit.detail_images.filter(function (x) { return x !== u; }) })); },
+                      className: 'absolute -top-1 -right-1 bg-white border rounded-full w-5 h-5 text-xs leading-none'
+                    }, '×')
+                  );
+                })
+              ),
+              h('div', { className: 'flex gap-2 mt-2' },
+                h('label', { className: 'text-xs border border-slate-300 rounded-md px-3 py-1.5 cursor-pointer hover:bg-slate-50' },
+                  '上传图片',
+                  h('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: handleUpload })
+                ),
+                h(Btn, { size: 'sm', variant: 'outline', onClick: openGallery }, '从图库选择')
+              )
+            ),
+            h(Btn, { onClick: saveQuestion, className: 'w-full' }, '保存题目')
+          ) : null
+        ),
+
+        h(Modal, { open: galleryOpen, onClose: function () { setGalleryOpen(false); }, title: '图库', wide: true },
+          galleryUrls.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '图库为空，请先上传图片') : null,
+          h('div', { className: 'grid grid-cols-3 gap-2' },
+            galleryUrls.map(function (u) {
+              return h('img', {
+                key: u, src: u, className: 'w-full h-24 object-cover rounded cursor-pointer hover:ring-2 ring-slate-900',
+                onClick: function () {
+                  if (edit && (edit.detail_images || []).indexOf(u) < 0) {
+                    setEdit(Object.assign({}, edit, { detail_images: (edit.detail_images || []).concat([u]) }));
+                  }
+                  setGalleryOpen(false);
+                }
+              });
+            })
+          )
+        )
+      );
+    }
+
+    function AdminTasks(props) {
+      var user = props.user;
+      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
+      var _b = useState(null), form = _b[0], setForm = _b[1];
+      var _c = useState(null), qsTask = _c[0], setQsTask = _c[1];
+
+      function load() {
+        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) { setTasks(res.data || []); });
+      }
+      useEffect(function () { load(); }, []);
+
+      function save() {
+        if (!form.title.trim()) { alert('请填写任务标题'); return; }
+        var payload = {
+          title: form.title.trim(),
+          description: form.description || '',
+          deadline: form.deadline ? new Date(form.deadline).toISOString() : null
+        };
+        var p = form.id
+          ? db.from('tasks').update(payload).eq('id', form.id)
+          : db.from('tasks').insert(Object.assign({}, payload, { created_by: user.id }));
+        p.then(function () { setForm(null); load(); });
+      }
+
+      function remove(id) {
+        if (!confirm('确定删除该任务及其所有题目与作答？')) return;
+        db.from('tasks').delete().eq('id', id).then(load);
+      }
+
+      if (qsTask) return h(QuestionManager, { task: qsTask, onBack: function () { setQsTask(null); load(); } });
+
+      return h('div', { className: 'space-y-4' },
+        h('div', { className: 'flex items-center justify-between' },
+          h('h2', { className: 'text-lg font-semibold' }, '任务管理'),
+          h(Btn, { size: 'sm', onClick: function () { setForm({ title: '', description: '', deadline: '' }); } }, '新建任务')
+        ),
+        tasks.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无任务') : null,
+        tasks.map(function (t) {
+          return h(Card, { key: t.id },
+            h('div', { className: 'p-4 flex items-start justify-between gap-3' },
+              h('div', { className: 'min-w-0' },
+                h('div', { className: 'font-medium text-sm' }, t.title),
+                t.description ? h('div', { className: 'text-xs text-slate-500 mt-1 line-clamp-2' }, t.description) : null,
+                h('div', { className: 'text-xs text-slate-400 mt-1' }, '截止：' + (t.deadline ? new Date(t.deadline).toLocaleString() : '不限时'))
+              ),
+              h('div', { className: 'flex gap-1 shrink-0' },
+                h(Btn, { size: 'sm', variant: 'outline', onClick: function () { setQsTask(t); } }, '题目管理'),
+                h(Btn, {
+                  size: 'sm', variant: 'outline',
+                  onClick: function () { setForm({ id: t.id, title: t.title, description: t.description || '', deadline: toLocalInput(t.deadline) }); }
+                }, '编辑'),
+                h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { remove(t.id); } }, '删除')
+              )
+            )
+          );
+        }),
+        h(Modal, { open: !!form, onClose: function () { setForm(null); }, title: form && form.id ? '编辑任务' : '新建任务' },
+          form ? h('div', { className: 'space-y-3' },
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '任务标题'),
+              h(Input, { value: form.title, onChange: function (e) { setForm(Object.assign({}, form, { title: e.target.value })); }, className: 'mt-1' })
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '任务描述'),
+              h(Textarea, { rows: 3, value: form.description, onChange: function (e) { setForm(Object.assign({}, form, { description: e.target.value })); }, className: 'mt-1' })
+            ),
+            h('div', null,
+              h('label', { className: 'text-xs text-slate-600' }, '截止时间（留空表示不限时）'),
+              h(Input, { type: 'datetime-local', value: form.deadline, onChange: function (e) { setForm(Object.assign({}, form, { deadline: e.target.value })); }, className: 'mt-1' })
+            ),
+            h(Btn, { onClick: save, className: 'w-full' }, '保存')
+          ) : null
+        )
+      );
+    }
+
+    function AdminUsers() {
+      var _a = useState([]), users = _a[0], setUsers = _a[1];
+      function load() {
+        db.from('profiles').select('*').order('created_at').then(function (res) { setUsers(res.data || []); });
+      }
+      useEffect(function () { load(); }, []);
+
+      function toggleSub(u) {
+        db.from('profiles').update({ is_sub_admin: !u.is_sub_admin }).eq('id', u.id).then(load);
+      }
+
+      return h('div', { className: 'space-y-3' },
+        h('h2', { className: 'text-lg font-semibold' }, '用户管理'),
+        users.map(function (u) {
+          return h(Card, { key: u.id },
+            h('div', { className: 'p-3 flex items-center justify-between' },
+              h('div', null,
+                h('div', { className: 'text-sm font-medium' }, u.email),
+                h('div', { className: 'text-xs text-slate-500 mt-0.5' }, '注册于 ' + new Date(u.created_at).toLocaleString())
+              ),
+              h('div', { className: 'flex items-center gap-2' },
+                u.is_admin ? h(Badge, null, '主管理员') : null,
+                u.is_sub_admin ? h(Badge, { gray: true }, '副管理员') : null,
+                !u.is_admin ? h(Btn, { size: 'sm', variant: 'outline', onClick: function () { toggleSub(u); } }, u.is_sub_admin ? '取消副管理员' : '设为副管理员') : null
+              )
+            )
+          );
+        })
+      );
+    }
+
+    function AdminReport() {
+      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
+      var _b = useState(''), taskId = _b[0], setTaskId = _b[1];
+      var _c = useState([]), questions = _c[0], setQuestions = _c[1];
+      var _d = useState([]), responses = _d[0], setResponses = _d[1];
+
+      useEffect(function () {
+        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) {
+          var list = res.data || [];
+          setTasks(list);
+          if (list[0]) setTaskId(list[0].id);
+        });
+      }, []);
+
+      function load(id) {
+        if (!id) return;
+        Promise.all([
+          db.from('questions').select('*').eq('task_id', id).order('position'),
+          db.from('responses').select('*').eq('task_id', id).order('updated_at', { ascending: false })
+        ]).then(function (arr) {
+          setQuestions(arr[0].data || []);
+          setResponses(arr[1].data || []);
+        });
+      }
+      useEffect(function () { load(taskId); }, [taskId]);
+
+      useEffect(function () {
+        if (!taskId) return;
+        var ch = db.channel('resp-' + taskId)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'responses', filter: 'task_id=eq.' + taskId }, function () { load(taskId); })
+          .subscribe();
+        return function () { db.removeChannel(ch); };
+      }, [taskId]);
+
+      var stats = useMemo(function () {
+        return questions.map(function (q) {
+          var counts = {};
+          (q.options || []).forEach(function (o) { counts[o.id] = 0; });
+          responses.forEach(function (r) {
+            var v = (r.answers || {})[q.id];
+            if (v && counts[v] !== undefined) counts[v]++;
+          });
+          var total = Object.keys(counts).reduce(function (a, k) { return a + counts[k]; }, 0);
+          return { q: q, counts: counts, total: total };
+        });
+      }, [questions, responses]);
+
+      var currentTask = tasks.find(function (t) { return t.id === taskId; });
+
+      function setDeadline(respId, value) {
+        var iso = value ? new Date(value).toISOString() : null;
+        db.from('responses').update({ deadline_override: iso }).eq('id', respId).then(function () { load(taskId); });
+      }
+
+      function exportCSV() {
+        var optLabel = function (q, oid) {
+          var idx = (q.options || []).findIndex(function (x) { return x.id === oid; });
+          if (idx < 0) return '';
+          return String.fromCharCode(65 + idx) + '. ' + q.options[idx].label;
+        };
+        var lines = [];
+        lines.push(['真实姓名', '学号', '提交时间', '最后修改时间', '截止时间']
+          .concat(questions.map(function (q, i) { return 'Q' + (i + 1) + ': ' + q.text; })).map(csvEscape).join(','));
+        responses.forEach(function (r) {
+          var row = [
+            r.real_name, r.student_id,
+            new Date(r.created_at).toLocaleString(),
+            new Date(r.updated_at).toLocaleString(),
+            r.deadline_override ? new Date(r.deadline_override).toLocaleString()
+              : (currentTask && currentTask.deadline ? new Date(currentTask.deadline).toLocaleString() : '不限时')
+          ];
+          questions.forEach(function (q) { row.push(optLabel(q, (r.answers || {})[q.id])); });
+          lines.push(row.map(csvEscape).join(','));
+        });
+        lines.push('');
+        lines.push(csvEscape('统计汇总'));
+        stats.forEach(function (s, i) {
+          lines.push(csvEscape('Q' + (i + 1) + ': ' + s.q.text));
+          (s.q.options || []).forEach(function (o, j) {
+            var c = s.counts[o.id] || 0;
+            var pct = s.total ? (c / s.total * 100).toFixed(1) : '0.0';
+            lines.push(csvEscape(String.fromCharCode(65 + j) + '. ' + o.label) + ',' + c + ',' + pct + '%');
+          });
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '报告_' + ((currentTask && currentTask.title) || 'task') + '.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      return h('div', { className: 'space-y-4' },
+        h('div', { className: 'flex items-center justify-between gap-3 flex-wrap' },
+          h('h2', { className: 'text-lg font-semibold' }, '数据报告'),
+          h('div', { className: 'flex gap-2 items-center' },
+            h('select', {
+              className: 'border border-slate-300 rounded-md h-9 px-2 text-sm',
+              value: taskId,
+              onChange: function (e) { setTaskId(e.target.value); }
+            },
+              h('option', { value: '' }, '选择任务'),
+              tasks.map(function (t) { return h('option', { key: t.id, value: t.id }, t.title); })
+            ),
+            h(Btn, { size: 'sm', onClick: exportCSV, disabled: !taskId }, '一键导出报告')
+          )
+        ),
+        !taskId ? h('p', { className: 'text-sm text-slate-500' }, '请先选择任务') : null,
+        taskId ? h('div', { className: 'space-y-4' },
+          h(Card, null,
+            h('div', { className: 'p-4 border-b font-medium text-sm' }, '选项占比（实时更新）'),
+            h('div', { className: 'p-4 space-y-4' },
+              stats.map(function (s, i) {
+                return h('div', { key: s.q.id },
+                  h('div', { className: 'text-sm font-medium mb-2' }, 'Q' + (i + 1) + '. ' + s.q.text),
+                  (s.q.options || []).map(function (o, j) {
+                    var c = s.counts[o.id] || 0;
+                    var pct = s.total ? (c / s.total * 100) : 0;
+                    return h('div', { key: o.id, className: 'flex items-center gap-2 text-xs mb-1.5' },
+                      h('span', { className: 'w-40 truncate text-slate-600' }, String.fromCharCode(65 + j) + '. ' + o.label),
+                      h('div', { className: 'flex-1 bg-slate-100 rounded h-2 overflow-hidden' },
+                        h('div', { className: 'bg-slate-800 h-2 rounded transition-all', style: { width: pct + '%' } })
+                      ),
+                      h('span', { className: 'w-24 text-right text-slate-500' }, c + ' 人 · ' + pct.toFixed(1) + '%')
                     );
-                  })}
-                  <div className="text-xs text-slate-400 mt-1">作答人数：{total}</div>
-                </div>
-              ))}
-              {stats.length === 0 && <p className="text-sm text-slate-500">该任务暂无题目</p>}
-            </div>
-          </Card>
+                  }),
+                  h('div', { className: 'text-xs text-slate-400 mt-1' }, '作答人数：' + s.total)
+                );
+              }),
+              stats.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '该任务暂无题目') : null
+            )
+          ),
+          h(Card, null,
+            h('div', { className: 'p-4 border-b font-medium text-sm' }, '全部作答（' + responses.length + '）'),
+            h('div', { className: 'p-4 space-y-3' },
+              responses.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无作答') : null,
+              responses.map(function (r) {
+                return h('div', { key: r.id, className: 'border border-slate-200 rounded-lg p-3 text-sm' },
+                  h('div', { className: 'flex justify-between items-center flex-wrap gap-2' },
+                    h('div', null,
+                      h('span', { className: 'font-medium' }, r.real_name),
+                      h('span', { className: 'text-slate-500 ml-2 text-xs' }, r.student_id),
+                      h('span', { className: 'text-slate-400 ml-2 text-[11px]' }, '更新于 ' + new Date(r.updated_at).toLocaleString())
+                    ),
+                    h('div', { className: 'flex items-center gap-2' },
+                      h('span', { className: 'text-[11px] text-slate-500' }, '截止时间'),
+                      h('input', {
+                        type: 'datetime-local',
+                        className: 'border border-slate-300 rounded h-8 px-2 text-xs',
+                        value: toLocalInput(r.deadline_override || (currentTask && currentTask.deadline)),
+                        onChange: function (e) { setDeadline(r.id, e.target.value); }
+                      })
+                    )
+                  ),
+                  h('div', { className: 'mt-2 space-y-1 text-xs text-slate-600' },
+                    questions.filter(function (q) { return (r.answers || {})[q.id]; }).map(function (q, i) {
+                      var oid = r.answers[q.id];
+                      var idx = (q.options || []).findIndex(function (x) { return x.id === oid; });
+                      var label = idx >= 0 ? String.fromCharCode(65 + idx) + '. ' + q.options[idx].label : '—';
+                      return h('div', { key: q.id }, 'Q' + (i + 1) + ': ' + label);
+                    })
+                  )
+                );
+              })
+            )
+          )
+        ) : null
+      );
+    }
 
-          <Card>
-            <div className="p-4 border-b font-medium text-sm">全部作答（{responses.length}）</div>
-            <div className="p-4 space-y-3">
-              {responses.length === 0 && <p className="text-sm text-slate-500">暂无作答</p>}
-              {responses.map(r => (
-                <div key={r.id} className="border border-slate-200 rounded-lg p-3 text-sm">
-                  <div className="flex justify-between items-center flex-wrap gap-2">
-                    <div>
-                      <span className="font-medium">{r.real_name}</span>
-                      <span className="text-slate-500 ml-2 text-xs">{r.student_id}</span>
-                      <span className="text-slate-400 ml-2 text-[11px]">更新于 {new Date(r.updated_at).toLocaleString()}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-500">截止时间</span>
-                      <input type="datetime-local" className="border border-slate-300 rounded h-8 px-2 text-xs"
-                        value={toLocalInput(r.deadline_override || currentTask?.deadline)}
-                        onChange={e => setDeadline(r.id, e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="mt-2 space-y-1 text-xs text-slate-600">
-                    {questions.filter(q => (r.answers || {})[q.id]).map((q, i) => {
-                      const oid = r.answers[q.id];
-                      const idx = (q.options || []).findIndex(x => x.id === oid);
-                      const label = idx >= 0 ? `${String.fromCharCode(65 + idx)}. ${q.options[idx].label}` : '—';
-                      return <div key={q.id}>Q{i + 1}: {label}</div>;
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </>
-      )}
-    </div>
-  );
-}
+    function Shell(props) {
+      var session = props.session;
+      var profile = props.profile;
+      var isStaff = profile.is_admin || profile.is_sub_admin;
+      var _a = useState(isStaff ? 'tasks-admin' : 'tasks'), tab = _a[0], setTab = _a[1];
 
-function Shell({ session, profile }) {
-  const isStaff = profile.is_admin || profile.is_sub_admin;
-  const [tab, setTab] = useState(isStaff ? 'tasks-admin' : 'tasks');
+      return h('div', { className: 'min-h-screen' },
+        h('header', { className: 'bg-white border-b sticky top-0 z-30' },
+          h('div', { className: 'max-w-5xl mx-auto px-4 h-14 flex items-center justify-between' },
+            h('div', { className: 'font-semibold' }, '问卷任务系统'),
+            h('div', { className: 'flex items-center gap-2 text-sm' },
+              h('span', { className: 'text-slate-500 text-xs hidden sm:inline' }, session.user.email),
+              profile.is_admin ? h(Badge, null, '主管理员') : null,
+              profile.is_sub_admin ? h(Badge, { gray: true }, '副管理员') : null,
+              h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { db.auth.signOut(); } }, '退出')
+            )
+          ),
+          isStaff ? h('div', { className: 'max-w-5xl mx-auto px-4 flex gap-1 pb-2' },
+            [['tasks-admin', '任务管理'], ['users', '用户管理'], ['report', '数据报告']].map(function (it) {
+              var k = it[0], label = it[1];
+              return h('button', {
+                key: k,
+                onClick: function () { setTab(k); },
+                className: 'px-3 py-1.5 text-sm rounded-md transition ' + (tab === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')
+              }, label);
+            })
+          ) : null
+        ),
+        h('main', { className: 'max-w-5xl mx-auto p-4 pb-16' },
+          isStaff && tab === 'tasks-admin' ? h(AdminTasks, { user: session.user }) : null,
+          isStaff && tab === 'users' ? h(AdminUsers, null) : null,
+          isStaff && tab === 'report' ? h(AdminReport, null) : null,
+          !isStaff ? h(UserTasks, { user: session.user }) : null
+        )
+      );
+    }
 
-  return (
-    <div className="min-h-screen">
-      <header className="bg-white border-b sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="font-semibold">问卷任务系统</div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-500 text-xs hidden sm:inline">{session.user.email}</span>
-            {profile.is_admin && <Badge>主管理员</Badge>}
-            {profile.is_sub_admin && <Badge tone="gray">副管理员</Badge>}
-            <Btn size="sm" variant="ghost" onClick={() => db.auth.signOut()}>退出</Btn>
-          </div>
-        </div>
-        {isStaff && (
-          <div className="max-w-5xl mx-auto px-4 flex gap-1 pb-2">
-            {[['tasks-admin', '任务管理'], ['users', '用户管理'], ['report', '数据报告']].map(([k, label]) => (
-              <button key={k} onClick={() => setTab(k)}
-                className={`px-3 py-1.5 text-sm rounded-md transition ${tab === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </header>
-      <main className="max-w-5xl mx-auto p-4 pb-16">
-        {isStaff && tab === 'tasks-admin' && <AdminTasks user={session.user} />}
-        {isStaff && tab === 'users' && <AdminUsers />}
-        {isStaff && tab === 'report' && <AdminReport />}
-        {!isStaff && <UserTasks user={session.user} />}
-      </main>
-    </div>
-  );
-}
+    function App() {
+      var _a = useState(undefined), session = _a[0], setSession = _a[1];
+      var _b = useState(null), profile = _b[0], setProfile = _b[1];
 
-function App() {
-  const [session, setSession] = useState(undefined);
-  const [profile, setProfile] = useState(null);
+      useEffect(function () {
+        db.auth.getSession().then(function (res) { setSession(res.data.session || null); });
+        var sub = db.auth.onAuthStateChange(function (_e, s) { setSession(s || null); });
+        return function () { sub.data.subscription.unsubscribe(); };
+      }, []);
 
-  useEffect(() => {
-    db.auth.getSession().then(({ data }) => setSession(data.session ?? null));
-    const { data: sub } = db.auth.onAuthStateChange((_e, s) => setSession(s ?? null));
-    return () => sub.subscription.unsubscribe();
-  }, []);
+      useEffect(function () {
+        if (!session) { setProfile(null); return; }
+        var cancelled = false;
+        function load(tries) {
+          db.from('profiles').select('*').eq('id', session.user.id).maybeSingle().then(function (res) {
+            if (cancelled) return;
+            if (res.data) { setProfile(res.data); return; }
+            if (tries < 6) setTimeout(function () { load(tries + 1); }, 500);
+          });
+        }
+        load(0);
+        return function () { cancelled = true; };
+      }, [session]);
 
-  useEffect(() => {
-    if (!session) { setProfile(null); return; }
-    let cancelled = false;
-    const load = async (tries = 0) => {
-      const { data } = await db.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-      if (cancelled) return;
-      if (data) { setProfile(data); return; }
-      if (tries < 6) setTimeout(() => load(tries + 1), 500);
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [session]);
+      if (session === undefined) return h(Center, null, '加载中…');
+      if (!session) return h(AuthPage, null);
+      if (!profile) return h(Center, null, '正在准备账户…');
+      return h(Shell, { session: session, profile: profile });
+    }
 
-  if (session === undefined) return <Center>加载中…</Center>;
-  if (!session) return <AuthPage />;
-  if (!profile) return <Center>正在准备账户…</Center>;
-  return <Shell session={session} profile={profile} />;
-}
-
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    ReactDOM.createRoot(rootEl).render(h(App, null));
+  }
+})();
 </script>
 </body>
 </html>
