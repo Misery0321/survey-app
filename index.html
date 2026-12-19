@@ -1,962 +1,842 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>问卷任务系统</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body{background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
-    .fallback-btn{padding:8px 14px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:14px;}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>问卷任务系统</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;font-size:14px;line-height:1.5}
+#app{min-height:100vh}
+.wrap{max-width:820px;margin:0 auto;padding:14px 14px 60px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:12px;overflow:hidden}
+.card-h{padding:12px 14px;border-bottom:1px solid #e2e8f0;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card-b{padding:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.muted{color:#64748b;font-size:12px}
+.btn{display:inline-block;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-weight:500}
+.btn:active{opacity:.7}
+.btn-dark{background:#0f172a;color:#fff;border-color:#0f172a}
+.btn-danger{color:#b91c1c;border-color:#fecaca}
+.btn-sm{padding:4px 9px;font-size:12px}
+.btn-link{border:none;background:none;color:#0f172a;text-decoration:underline;padding:4px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font-size:14px;background:#fff;color:#0f172a}
+textarea{resize:vertical}
+label.lbl{display:block;font-size:12px;color:#475569;margin-bottom:4px}
+.field{margin-bottom:10px}
+.badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#0f172a;color:#fff}
+.badge-gray{background:#e2e8f0;color:#475569}
+.tabs{display:flex;gap:6px;padding:8px 14px;background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10;overflow-x:auto}
+.tab{padding:7px 12px;border-radius:8px;border:none;background:transparent;color:#475569;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.tab.on{background:#0f172a;color:#fff}
+.opt{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;margin-bottom:8px;font-size:14px;cursor:pointer}
+.opt.on{background:#0f172a;color:#fff;border-color:#0f172a}
+.opt:disabled{opacity:.55;cursor:not-allowed}
+.bar-wrap{flex:1;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:80px}
+.bar{height:100%;background:#0f172a;border-radius:99px;transition:width .25s}
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:560px;max-height:86vh;overflow:auto}
+.modal-h{padding:12px 14px;border-bottom:1px solid #e2e8f0;font-weight:600;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff}
+.modal-b{padding:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumb{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0}
+.err{color:#dc2626;font-size:12px;margin:6px 0}
+.ok{color:#15803d;font-size:12px;margin:6px 0}
+.hdr{background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.h1{font-size:16px;font-weight:700}
+.auth-box{max-width:360px;margin:12vh auto;padding:0 14px}
+.q-opt-row{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+</style>
 </head>
 <body>
-<div id="root" style="padding:16px;color:#334155;font-size:14px;">正在加载页面脚本…</div>
+<div id="app">正在打开页面…</div>
 <script>
-(function () {
-  var rootEl = document.getElementById('root');
+(function(){
   var PROJECT_URL = 'https://fcttnoiwjhtmmjultsfo.supabase.co';
-  var STORAGE_KEY = 'survey_sb_key';
+  var KEY_STORE = 'survey_sb_key_v2';
+  var AUTH_STORE = 'survey_auth_v2';
+  var app = document.getElementById('app');
 
-  var cdn = {
-    react: [
-      'https://cdn.staticfile.net/react/18.2.0/umd/react.production.min.js',
-      'https://cdn.bootcdn.net/ajax/libs/react/18.2.0/umd/react.production.min.js',
-      'https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js',
-      'https://unpkg.com/react@18/umd/react.production.min.js'
-    ],
-    reactDom: [
-      'https://cdn.staticfile.net/react-dom/18.2.0/umd/react-dom.production.min.js',
-      'https://cdn.bootcdn.net/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js',
-      'https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js',
-      'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js'
-    ],
-    supabase: [
-      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
-      'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
-      'https://cdn.bootcdn.net/ajax/libs/supabase-js/2.45.4/supabase.min.js'
-    ]
+  var state = {
+    sbKey: localStorage.getItem(KEY_STORE) || '',
+    token: null,
+    refreshToken: null,
+    user: null,
+    profile: null,
+    tab: 'tasks-admin',
+    loading: true,
+    loginMode: 'login',
+    authMsg: '',
+    authErr: '',
+    tasks: [],
+    openTask: null,
+    questions: [],
+    myResp: null,
+    answers: {},
+    startForm: { real_name: '', student_id: '' },
+    detailQ: null,
+    qsTask: null,
+    qsList: [],
+    editQ: null,
+    galleryOpen: false,
+    galleryUrls: [],
+    editTask: null,
+    users: [],
+    reportTaskId: '',
+    reportQuestions: [],
+    reportResponses: [],
+    pollTimer: null
   };
 
-  function loadFirst(urls, check, done) {
-    if (check()) return done(null);
-    var i = 0;
-    function next() {
-      if (i >= urls.length) return done(new Error('脚本加载失败，请切换网络后刷新'));
-      var s = document.createElement('script');
-      s.src = urls[i++];
-      s.async = false;
-      s.onload = function () { check() ? done(null) : next(); };
-      s.onerror = next;
-      document.head.appendChild(s);
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function uid(){
+    return (window.crypto&&window.crypto.randomUUID)?crypto.randomUUID():'id-'+Math.random().toString(36).slice(2)+Date.now();
+  }
+  function toLocalInput(d){
+    if(!d) return '';
+    var dt=new Date(d);
+    function p(n){return String(n).padStart(2,'0');}
+    return dt.getFullYear()+'-'+p(dt.getMonth()+1)+'-'+p(dt.getDate())+'T'+p(dt.getHours())+':'+p(dt.getMinutes());
+  }
+  function fmtTime(d){
+    if(!d) return '不限时';
+    try{return new Date(d).toLocaleString();}catch(e){return String(d);}
+  }
+  function saveAuth(){
+    if(state.token){
+      localStorage.setItem(AUTH_STORE,JSON.stringify({
+        token:state.token, refreshToken:state.refreshToken, user:state.user
+      }));
+    }else{
+      localStorage.removeItem(AUTH_STORE);
     }
-    next();
+  }
+  function loadAuth(){
+    try{
+      var a=JSON.parse(localStorage.getItem(AUTH_STORE)||'null');
+      if(a&&a.token){ state.token=a.token; state.refreshToken=a.refreshToken; state.user=a.user; return true; }
+    }catch(e){}
+    return false;
   }
 
-  loadFirst(cdn.react, function () { return !!window.React; }, function (e1) {
-    if (e1) { rootEl.innerHTML = '<div style="color:#b91c1c;">React 加载失败，请用 4G/5G 或换网络刷新。</div>'; return; }
-    loadFirst(cdn.reactDom, function () { return !!window.ReactDOM; }, function (e2) {
-      if (e2) { rootEl.innerHTML = '<div style="color:#b91c1c;">ReactDOM 加载失败，请刷新。</div>'; return; }
-      loadFirst(cdn.supabase, function () { return !!window.supabase; }, function (e3) {
-        if (e3) { rootEl.innerHTML = '<div style="color:#b91c1c;">Supabase SDK 加载失败，请刷新。</div>'; return; }
-        startApp();
+  function api(path, opts){
+    opts=opts||{};
+    var headers=Object.assign({
+      'apikey': state.sbKey,
+      'Authorization': 'Bearer '+(state.token||state.sbKey)
+    }, opts.headers||{});
+    if(opts.json!==undefined){
+      headers['Content-Type']='application/json';
+      opts.body=JSON.stringify(opts.json);
+    }
+    return fetch(PROJECT_URL+path,{
+      method:opts.method||'GET',
+      headers:headers,
+      body:opts.body
+    }).then(function(res){
+      var ct=res.headers.get('content-type')||'';
+      var p=ct.indexOf('json')>=0?res.json():res.text();
+      return p.then(function(data){
+        if(!res.ok){
+          var msg=(data&&(data.message||data.error_description||data.msg||data.error))||('请求失败('+res.status+')');
+          var err=new Error(msg); err.status=res.status; err.data=data; throw err;
+        }
+        return data;
       });
     });
-  });
-
-  function startApp() {
-    var h = React.createElement;
-    var useEffect = React.useEffect;
-    var useMemo = React.useMemo;
-    var useState = React.useState;
-
-    var savedKey = (localStorage.getItem(STORAGE_KEY) || '').trim();
-
-    function KeySetup() {
-      var _a = useState(savedKey), val = _a[0], setVal = _a[1];
-      var _b = useState(''), err = _b[0], setErr = _b[1];
-      function save() {
-        var k = val.trim();
-        if (k.length < 20 || k.indexOf('eyJ') !== 0 && k.indexOf('sb_publishable_') !== 0) {
-          setErr('请粘贴完整的 anon public 密钥（通常以 eyJ 开头，或 sb_publishable_ 开头）');
-          return;
-        }
-        localStorage.setItem(STORAGE_KEY, k);
-        location.reload();
-      }
-      return h('div', { className: 'min-h-screen flex items-center justify-center p-4' },
-        h('div', { className: 'bg-white border border-slate-200 rounded-xl w-full max-w-md p-5 space-y-3' },
-          h('div', { className: 'font-semibold text-base' }, '最后一步：粘贴 Supabase 密钥'),
-          h('p', { className: 'text-xs text-slate-600 leading-relaxed' },
-            '去 Supabase 左侧 Project Settings → API Keys → View legacy API keys，复制 anon public 密钥粘到这里。只需粘贴一次，以后自动记住。'
-          ),
-          h('textarea', {
-            rows: 3,
-            className: 'w-full border border-slate-300 rounded-md p-2 text-xs',
-            placeholder: '粘贴 eyJ 开头的那一长串密钥',
-            value: val,
-            onChange: function (e) { setVal(e.target.value); }
-          }),
-          err ? h('div', { className: 'text-xs text-red-500' }, err) : null,
-          h('button', {
-            onClick: save,
-            className: 'w-full bg-slate-900 text-white rounded-md py-2 text-sm font-medium'
-          }, '保存并进入网站')
-        )
-      );
-    }
-
-    if (!savedKey) {
-      ReactDOM.createRoot(rootEl).render(h(KeySetup, null));
-      return;
-    }
-
-    var db;
-    try {
-      db = window.supabase.createClient(PROJECT_URL, savedKey, {
-        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'survey-app-auth' }
-      });
-    } catch (err) {
-      localStorage.removeItem(STORAGE_KEY);
-      ReactDOM.createRoot(rootEl).render(h(KeySetup, null));
-      return;
-    }
-
-    function uid() {
-      return (window.crypto && window.crypto.randomUUID)
-        ? window.crypto.randomUUID()
-        : 'id-' + Math.random().toString(36).slice(2) + Date.now();
-    }
-    function csvEscape(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
-    function toLocalInput(d) {
-      if (!d) return '';
-      var dt = new Date(d);
-      function p(n){ return String(n).padStart(2, '0'); }
-      return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + 'T' + p(dt.getHours()) + ':' + p(dt.getMinutes());
-    }
-    function computeVisible(questions, answers) {
-      var byId = new Map(questions.map(function (q) { return [q.id, q]; }));
-      var refd = new Set();
-      questions.forEach(function (q) {
-        (q.options || []).forEach(function (o) { if (o.next_question_id) refd.add(o.next_question_id); });
-      });
-      var roots = questions.filter(function (q) { return !refd.has(q.id); });
-      var vis = new Set();
-      var queue = roots.slice();
-      var guard = 0;
-      while (queue.length && guard++ < 5000) {
-        var q = queue.shift();
-        if (vis.has(q.id)) continue;
-        vis.add(q.id);
-        var chosen = answers[q.id];
-        if (chosen) {
-          var opt = (q.options || []).find(function (o) { return o.id === chosen; });
-          if (opt && opt.next_question_id) {
-            var nx = byId.get(opt.next_question_id);
-            if (nx) queue.push(nx);
-          }
-        }
-      }
-      return vis;
-    }
-
-    function Center(props) {
-      return h('div', { className: 'min-h-screen flex items-center justify-center p-6 text-center text-slate-600 text-sm' }, props.children);
-    }
-    function Card(props) {
-      return h('div', { className: 'bg-white border border-slate-200 rounded-xl ' + (props.className || '') }, props.children);
-    }
-    function Badge(props) {
-      return h('span', { className: 'px-2 py-0.5 rounded text-xs font-medium ' + (props.gray ? 'bg-slate-100 text-slate-600' : 'bg-slate-900 text-white') }, props.children);
-    }
-    function Btn(props) {
-      var base = 'rounded-md font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ';
-      var sz = props.size === 'sm' ? 'px-2.5 py-1 text-xs ' : 'px-3.5 py-2 text-sm ';
-      var v = props.variant === 'outline' ? 'border border-slate-300 text-slate-700 hover:bg-slate-50 '
-        : props.variant === 'ghost' ? 'text-slate-600 hover:bg-slate-100 '
-        : props.variant === 'link' ? 'text-slate-700 underline underline-offset-2 '
-        : 'bg-slate-900 text-white hover:bg-slate-700 ';
-      return h('button', {
-        type: props.type || 'button',
-        disabled: props.disabled,
-        onClick: props.onClick,
-        className: base + sz + v + (props.className || '')
-      }, props.children);
-    }
-    function Input(props) {
-      return h('input', Object.assign({}, props, { className: 'w-full border border-slate-300 rounded-md px-3 py-2 text-sm ' + (props.className || '') }));
-    }
-    function Textarea(props) {
-      return h('textarea', Object.assign({}, props, { className: 'w-full border border-slate-300 rounded-md px-3 py-2 text-sm ' + (props.className || '') }));
-    }
-    function Modal(props) {
-      if (!props.open) return null;
-      return h('div', { className: 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4', onClick: props.onClose },
-        h('div', {
-          className: 'bg-white rounded-xl w-full ' + (props.wide ? 'max-w-2xl' : 'max-w-lg') + ' max-h-[85vh] overflow-y-auto',
-          onClick: function (e) { e.stopPropagation(); }
-        },
-          h('div', { className: 'flex items-center justify-between px-4 py-3 border-b sticky top-0 bg-white rounded-t-xl' },
-            h('div', { className: 'font-semibold text-sm' }, props.title),
-            h('button', { onClick: props.onClose, className: 'text-slate-400 hover:text-slate-700 text-lg leading-none' }, '×')
-          ),
-          h('div', { className: 'p-4' }, props.children)
-        )
-      );
-    }
-
-    function AuthPage() {
-      var _a = useState('login'), mode = _a[0], setMode = _a[1];
-      var _b = useState(''), email = _b[0], setEmail = _b[1];
-      var _c = useState(''), password = _c[0], setPassword = _c[1];
-      var _d = useState(''), msg = _d[0], setMsg = _d[1];
-      var _e = useState(false), busy = _e[0], setBusy = _e[1];
-
-      function submit(ev) {
-        ev.preventDefault();
-        setBusy(true); setMsg('');
-        var p = mode === 'login'
-          ? db.auth.signInWithPassword({ email: email, password: password })
-          : db.auth.signUp({ email: email, password: password });
-        p.then(function (res) {
-          setBusy(false);
-          if (res.error) { setMsg(res.error.message); return; }
-          if (mode === 'signup') {
-            if (res.data && res.data.session) setMsg('注册成功，正在进入…');
-            else setMsg('注册成功！如开启了邮箱验证，请先去邮箱点确认链接再登录。');
-          }
-        }).catch(function (err) {
-          setBusy(false); setMsg(err.message || String(err));
-        });
-      }
-
-      return h('div', { className: 'min-h-screen flex items-center justify-center p-4' },
-        h(Card, { className: 'w-full max-w-sm' },
-          h('div', { className: 'p-5 border-b' },
-            h('div', { className: 'font-semibold' }, mode === 'login' ? '登录' : '注册'),
-            h('div', { className: 'text-xs text-slate-500 mt-1' }, '第一个注册的用户自动成为主管理员')
-          ),
-          h('form', { onSubmit: submit, className: 'p-5 space-y-3' },
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '邮箱'),
-              h(Input, { type: 'email', value: email, onChange: function (e) { setEmail(e.target.value); }, required: true, className: 'mt-1' })
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '密码（至少 6 位）'),
-              h(Input, { type: 'password', value: password, onChange: function (e) { setPassword(e.target.value); }, required: true, minLength: 6, className: 'mt-1' })
-            ),
-            msg ? h('p', { className: 'text-xs text-red-500' }, msg) : null,
-            h(Btn, { type: 'submit', disabled: busy, className: 'w-full' }, busy ? '请稍候…' : (mode === 'login' ? '登录' : '注册'))
-          ),
-          h('div', { className: 'px-5 pb-5 text-center space-y-2' },
-            h('button', {
-              className: 'text-xs text-slate-600 underline',
-              onClick: function () { setMode(mode === 'login' ? 'signup' : 'login'); setMsg(''); }
-            }, mode === 'login' ? '没有账号？去注册' : '已有账号？去登录'),
-            h('div', null,
-              h('button', {
-                className: 'text-[11px] text-slate-400 underline',
-                onClick: function () {
-                  localStorage.removeItem(STORAGE_KEY);
-                  location.reload();
-                }
-              }, '更换 Supabase 密钥')
-            )
-          )
-        )
-      );
-    }
-
-    function TaskAnswer(props) {
-      var task = props.task;
-      var user = props.user;
-      var _a = useState(true), loading = _a[0], setLoading = _a[1];
-      var _b = useState([]), questions = _b[0], setQuestions = _b[1];
-      var _c = useState(null), resp = _c[0], setResp = _c[1];
-      var _d = useState({}), answers = _d[0], setAnswers = _d[1];
-      var _e = useState({ real_name: '', student_id: '' }), form = _e[0], setForm = _e[1];
-      var _f = useState(null), detail = _f[0], setDetail = _f[1];
-      var _g = useState(''), err = _g[0], setErr = _g[1];
-
-      useEffect(function () {
-        Promise.all([
-          db.from('questions').select('*').eq('task_id', task.id).order('position', { ascending: true }),
-          db.from('responses').select('*').eq('task_id', task.id).eq('user_id', user.id).maybeSingle()
-        ]).then(function (arr) {
-          setQuestions(arr[0].data || []);
-          setResp(arr[1].data || null);
-          setAnswers((arr[1].data && arr[1].data.answers) || {});
-          setLoading(false);
-        });
-      }, [task.id, user.id]);
-
-      var deadline = (resp && resp.deadline_override) || task.deadline;
-      var expired = deadline ? new Date(deadline) < new Date() : false;
-      var visible = useMemo(function () { return computeVisible(questions, answers); }, [questions, answers]);
-      var shown = questions.filter(function (q) { return visible.has(q.id); });
-
-      function start() {
-        if (!form.real_name.trim() || !form.student_id.trim()) { setErr('请填写真实姓名和学号'); return; }
-        db.from('responses').insert({
-          task_id: task.id, user_id: user.id,
-          real_name: form.real_name.trim(), student_id: form.student_id.trim(), answers: {}
-        }).select().single().then(function (res) {
-          if (res.error) { setErr(res.error.message); return; }
-          setResp(res.data); setAnswers({}); setErr('');
-        });
-      }
-
-      function pick(qid, oid) {
-        if (expired || !resp) return;
-        var next = Object.assign({}, answers);
-        next[qid] = oid;
-        var vis = computeVisible(questions, next);
-        var cleaned = {};
-        Object.keys(next).forEach(function (k) { if (vis.has(k)) cleaned[k] = next[k]; });
-        setAnswers(cleaned);
-        db.from('responses').update({ answers: cleaned }).eq('id', resp.id);
-      }
-
-      if (loading) return h('div', { className: 'text-sm text-slate-500' }, '加载中…');
-
-      if (!resp) {
-        return h('div', { className: 'max-w-lg' },
-          h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回'),
-          h(Card, { className: 'mt-3' },
-            h('div', { className: 'p-5 border-b' },
-              h('div', { className: 'font-semibold' }, task.title),
-              task.description ? h('div', { className: 'text-xs text-slate-500 mt-1' }, task.description) : null
-            ),
-            h('div', { className: 'p-5 space-y-3' },
-              h('p', { className: 'text-sm text-slate-600' }, '开始答题前请填写真实姓名与学号。'),
-              h('div', null,
-                h('label', { className: 'text-xs text-slate-600' }, '真实姓名'),
-                h(Input, { value: form.real_name, onChange: function (e) { setForm(Object.assign({}, form, { real_name: e.target.value })); }, className: 'mt-1' })
-              ),
-              h('div', null,
-                h('label', { className: 'text-xs text-slate-600' }, '学号'),
-                h(Input, { value: form.student_id, onChange: function (e) { setForm(Object.assign({}, form, { student_id: e.target.value })); }, className: 'mt-1' })
-              ),
-              err ? h('p', { className: 'text-xs text-red-500' }, err) : null,
-              h(Btn, { onClick: start, disabled: expired, className: 'w-full' }, '开始答题'),
-              expired ? h('p', { className: 'text-xs text-red-500' }, '该任务已截止，无法开始。') : null
-            )
-          )
-        );
-      }
-
-      return h('div', { className: 'space-y-4 max-w-2xl' },
-        h('div', { className: 'flex items-center justify-between' },
-          h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回'),
-          h('div', { className: 'text-xs text-slate-500' },
-            resp.real_name + ' · ' + resp.student_id + ' · ' +
-            (expired ? '已截止（只读）' : '截止 ' + (deadline ? new Date(deadline).toLocaleString() : '不限时'))
-          )
-        ),
-        h('h2', { className: 'text-lg font-semibold' }, task.title),
-        expired ? h('div', { className: 'text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2' }, '已过截止时间，当前仅可查看，无法修改选项。') : null,
-        shown.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '该任务暂无题目。') : null,
-        shown.map(function (q, i) {
-          return h(Card, { key: q.id },
-            h('div', { className: 'p-4 border-b flex items-start justify-between gap-2' },
-              h('div', { className: 'font-medium text-sm' }, (i + 1) + '. ' + q.text),
-              (q.detail_text || (q.detail_images && q.detail_images.length > 0))
-                ? h(Btn, { size: 'sm', variant: 'link', onClick: function () { setDetail(q); } }, '查看详情')
-                : null
-            ),
-            h('div', { className: 'p-4 space-y-2' },
-              (q.options || []).map(function (opt, j) {
-                var active = answers[q.id] === opt.id;
-                return h('button', {
-                  key: opt.id,
-                  disabled: expired,
-                  onClick: function () { pick(q.id, opt.id); },
-                  className: 'w-full text-left text-sm px-3 py-2 rounded-md border transition ' +
-                    (active ? 'border-slate-900 bg-slate-900 text-white ' : 'border-slate-200 hover:border-slate-400 ') +
-                    (expired ? 'opacity-60 cursor-not-allowed' : '')
-                }, String.fromCharCode(65 + j) + '. ' + opt.label);
-              })
-            )
-          );
-        }),
-        h(Modal, { open: !!detail, onClose: function () { setDetail(null); }, title: '题目详情' },
-          detail && detail.detail_text ? h('p', { className: 'text-sm whitespace-pre-wrap text-slate-700 mb-3' }, detail.detail_text) : null,
-          h('div', { className: 'grid grid-cols-2 gap-2' },
-            ((detail && detail.detail_images) || []).map(function (u) {
-              return h('img', { key: u, src: u, className: 'w-full h-36 object-cover rounded border' });
-            })
-          )
-        )
-      );
-    }
-
-    function UserTasks(props) {
-      var user = props.user;
-      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
-      var _b = useState(null), open = _b[0], setOpen = _b[1];
-      var _c = useState({}), respMap = _c[0], setRespMap = _c[1];
-
-      useEffect(function () {
-        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) { setTasks(res.data || []); });
-        db.from('responses').select('task_id, deadline_override').eq('user_id', user.id).then(function (res) {
-          var m = {};
-          (res.data || []).forEach(function (r) { m[r.task_id] = r; });
-          setRespMap(m);
-        });
-      }, [user.id]);
-
-      if (open) return h(TaskAnswer, { task: open, user: user, onBack: function () { setOpen(null); } });
-
-      return h('div', { className: 'space-y-3' },
-        h('h2', { className: 'text-lg font-semibold' }, '任务列表'),
-        tasks.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无任务') : null,
-        tasks.map(function (t) {
-          var dl = (respMap[t.id] && respMap[t.id].deadline_override) || t.deadline;
-          var expired = dl ? new Date(dl) < new Date() : false;
-          return h(Card, { key: t.id, className: 'cursor-pointer hover:shadow-sm' },
-            h('div', { className: 'p-4 flex items-center justify-between', onClick: function () { setOpen(t); } },
-              h('div', null,
-                h('div', { className: 'font-medium text-sm' }, t.title),
-                h('div', { className: 'text-xs text-slate-500 mt-1' }, '截止：' + (dl ? new Date(dl).toLocaleString() : '不限时'))
-              ),
-              h(Badge, { gray: expired }, expired ? '已截止' : '进行中')
-            )
-          );
-        })
-      );
-    }
-
-    function QuestionManager(props) {
-      var task = props.task;
-      var _a = useState([]), qs = _a[0], setQs = _a[1];
-      var _b = useState(null), edit = _b[0], setEdit = _b[1];
-      var _c = useState(false), galleryOpen = _c[0], setGalleryOpen = _c[1];
-      var _d = useState([]), galleryUrls = _d[0], setGalleryUrls = _d[1];
-
-      function load() {
-        db.from('questions').select('*').eq('task_id', task.id).order('position').then(function (res) { setQs(res.data || []); });
-      }
-      useEffect(function () { load(); }, [task.id]);
-
-      function newQuestion() {
-        setEdit({ text: '', options: [{ id: uid(), label: '', next_question_id: '' }], detail_text: '', detail_images: [] });
-      }
-      function editQuestion(q) {
-        setEdit(Object.assign({}, q, {
-          detail_images: q.detail_images || [],
-          detail_text: q.detail_text || '',
-          options: (q.options && q.options.length) ? q.options : [{ id: uid(), label: '', next_question_id: '' }]
-        }));
-      }
-
-      function saveQuestion() {
-        if (!edit.text.trim()) { alert('请填写题目文本'); return; }
-        var payload = {
-          text: edit.text.trim(),
-          options: edit.options.filter(function (o) { return o.label.trim(); }).map(function (o) {
-            return { id: o.id, label: o.label.trim(), next_question_id: o.next_question_id || null };
-          }),
-          detail_text: edit.detail_text || '',
-          detail_images: edit.detail_images || []
-        };
-        var p = edit.id
-          ? db.from('questions').update(payload).eq('id', edit.id)
-          : db.from('questions').insert(Object.assign({}, payload, { task_id: task.id, position: qs.length }));
-        p.then(function () { setEdit(null); load(); });
-      }
-
-      function removeQuestion(id) {
-        if (!confirm('删除该题目？')) return;
-        db.from('questions').delete().eq('id', id).then(load);
-      }
-
-      function handleUpload(e) {
-        var file = e.target.files && e.target.files[0];
-        if (!file) return;
-        var path = Date.now() + '_' + file.name.replace(/[^\w.-]/g, '_');
-        db.storage.from('question-images').upload(path, file).then(function (res) {
-          e.target.value = '';
-          if (res.error) { alert(res.error.message); return; }
-          var url = db.storage.from('question-images').getPublicUrl(path).data.publicUrl;
-          setEdit(Object.assign({}, edit, { detail_images: (edit.detail_images || []).concat([url]) }));
-        });
-      }
-
-      function openGallery() {
-        db.storage.from('question-images').list('', { limit: 200 }).then(function (res) {
-          var urls = (res.data || []).filter(function (f) { return f.name && f.name.indexOf('.') !== 0; }).map(function (f) {
-            return db.storage.from('question-images').getPublicUrl(f.name).data.publicUrl;
-          });
-          setGalleryUrls(urls);
-          setGalleryOpen(true);
-        });
-      }
-
-      return h('div', { className: 'space-y-4' },
-        h(Btn, { variant: 'ghost', size: 'sm', onClick: props.onBack }, '← 返回任务列表'),
-        h('div', { className: 'flex items-center justify-between' },
-          h('h2', { className: 'text-lg font-semibold' }, task.title + ' · 题目管理'),
-          h(Btn, { size: 'sm', onClick: newQuestion }, '新增题目')
-        ),
-        qs.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '还没有题目') : null,
-        qs.map(function (q, i) {
-          return h(Card, { key: q.id },
-            h('div', { className: 'p-3 flex justify-between gap-2' },
-              h('div', null,
-                h('div', { className: 'font-medium text-sm' }, (i + 1) + '. ' + q.text),
-                h('div', { className: 'text-xs text-slate-500 mt-1' },
-                  (q.options || []).length + ' 个选项' +
-                  ((q.detail_images && q.detail_images.length) ? ' · ' + q.detail_images.length + ' 张详情图' : '')
-                )
-              ),
-              h('div', { className: 'flex gap-1 shrink-0' },
-                h(Btn, { size: 'sm', variant: 'outline', onClick: function () { editQuestion(q); } }, '编辑'),
-                h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { removeQuestion(q.id); } }, '删除')
-              )
-            )
-          );
-        }),
-
-        h(Modal, { open: !!edit, onClose: function () { setEdit(null); }, title: edit && edit.id ? '编辑题目' : '新增题目', wide: true },
-          edit ? h('div', { className: 'space-y-3' },
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '题目文本'),
-              h(Textarea, { rows: 2, value: edit.text, onChange: function (e) { setEdit(Object.assign({}, edit, { text: e.target.value })); }, className: 'mt-1' })
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '选项（“跳转”用于选中后显示另一个问题）'),
-              h('div', { className: 'space-y-2 mt-1' },
-                edit.options.map(function (o, idx) {
-                  return h('div', { key: o.id, className: 'flex gap-2 items-center' },
-                    h('span', { className: 'text-xs w-5 text-slate-500' }, String.fromCharCode(65 + idx)),
-                    h(Input, {
-                      value: o.label, placeholder: '选项文字',
-                      onChange: function (e) {
-                        setEdit(Object.assign({}, edit, {
-                          options: edit.options.map(function (x) { return x.id === o.id ? Object.assign({}, x, { label: e.target.value }) : x; })
-                        }));
-                      }
-                    }),
-                    h('select', {
-                      className: 'border border-slate-300 rounded-md h-9 px-2 text-xs max-w-[140px]',
-                      value: o.next_question_id || '',
-                      onChange: function (e) {
-                        setEdit(Object.assign({}, edit, {
-                          options: edit.options.map(function (x) { return x.id === o.id ? Object.assign({}, x, { next_question_id: e.target.value }) : x; })
-                        }));
-                      }
-                    },
-                      h('option', { value: '' }, '不跳转'),
-                      qs.filter(function (q) { return q.id !== edit.id; }).map(function (q) {
-                        return h('option', { key: q.id, value: q.id }, q.text.slice(0, 16));
-                      })
-                    ),
-                    h(Btn, {
-                      size: 'sm', variant: 'ghost',
-                      onClick: function () { setEdit(Object.assign({}, edit, { options: edit.options.filter(function (x) { return x.id !== o.id; }) })); }
-                    }, '删')
-                  );
-                })
-              ),
-              h(Btn, {
-                size: 'sm', variant: 'outline', className: 'mt-2',
-                onClick: function () { setEdit(Object.assign({}, edit, { options: edit.options.concat([{ id: uid(), label: '', next_question_id: '' }]) })); }
-              }, '添加选项')
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '详情文字（显示在图片上方）'),
-              h(Textarea, { rows: 3, value: edit.detail_text || '', onChange: function (e) { setEdit(Object.assign({}, edit, { detail_text: e.target.value })); }, className: 'mt-1' })
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '详情图片'),
-              h('div', { className: 'flex gap-2 items-center mt-1 flex-wrap' },
-                (edit.detail_images || []).map(function (u) {
-                  return h('div', { key: u, className: 'relative' },
-                    h('img', { src: u, className: 'w-24 h-24 object-cover rounded border' }),
-                    h('button', {
-                      onClick: function () { setEdit(Object.assign({}, edit, { detail_images: edit.detail_images.filter(function (x) { return x !== u; }) })); },
-                      className: 'absolute -top-1 -right-1 bg-white border rounded-full w-5 h-5 text-xs leading-none'
-                    }, '×')
-                  );
-                })
-              ),
-              h('div', { className: 'flex gap-2 mt-2' },
-                h('label', { className: 'text-xs border border-slate-300 rounded-md px-3 py-1.5 cursor-pointer hover:bg-slate-50' },
-                  '上传图片',
-                  h('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: handleUpload })
-                ),
-                h(Btn, { size: 'sm', variant: 'outline', onClick: openGallery }, '从图库选择')
-              )
-            ),
-            h(Btn, { onClick: saveQuestion, className: 'w-full' }, '保存题目')
-          ) : null
-        ),
-
-        h(Modal, { open: galleryOpen, onClose: function () { setGalleryOpen(false); }, title: '图库', wide: true },
-          galleryUrls.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '图库为空，请先上传图片') : null,
-          h('div', { className: 'grid grid-cols-3 gap-2' },
-            galleryUrls.map(function (u) {
-              return h('img', {
-                key: u, src: u, className: 'w-full h-24 object-cover rounded cursor-pointer hover:ring-2 ring-slate-900',
-                onClick: function () {
-                  if (edit && (edit.detail_images || []).indexOf(u) < 0) {
-                    setEdit(Object.assign({}, edit, { detail_images: (edit.detail_images || []).concat([u]) }));
-                  }
-                  setGalleryOpen(false);
-                }
-              });
-            })
-          )
-        )
-      );
-    }
-
-    function AdminTasks(props) {
-      var user = props.user;
-      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
-      var _b = useState(null), form = _b[0], setForm = _b[1];
-      var _c = useState(null), qsTask = _c[0], setQsTask = _c[1];
-
-      function load() {
-        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) { setTasks(res.data || []); });
-      }
-      useEffect(function () { load(); }, []);
-
-      function save() {
-        if (!form.title.trim()) { alert('请填写任务标题'); return; }
-        var payload = {
-          title: form.title.trim(),
-          description: form.description || '',
-          deadline: form.deadline ? new Date(form.deadline).toISOString() : null
-        };
-        var p = form.id
-          ? db.from('tasks').update(payload).eq('id', form.id)
-          : db.from('tasks').insert(Object.assign({}, payload, { created_by: user.id }));
-        p.then(function () { setForm(null); load(); });
-      }
-
-      function remove(id) {
-        if (!confirm('确定删除该任务及其所有题目与作答？')) return;
-        db.from('tasks').delete().eq('id', id).then(load);
-      }
-
-      if (qsTask) return h(QuestionManager, { task: qsTask, onBack: function () { setQsTask(null); load(); } });
-
-      return h('div', { className: 'space-y-4' },
-        h('div', { className: 'flex items-center justify-between' },
-          h('h2', { className: 'text-lg font-semibold' }, '任务管理'),
-          h(Btn, { size: 'sm', onClick: function () { setForm({ title: '', description: '', deadline: '' }); } }, '新建任务')
-        ),
-        tasks.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无任务') : null,
-        tasks.map(function (t) {
-          return h(Card, { key: t.id },
-            h('div', { className: 'p-4 flex items-start justify-between gap-3' },
-              h('div', { className: 'min-w-0' },
-                h('div', { className: 'font-medium text-sm' }, t.title),
-                t.description ? h('div', { className: 'text-xs text-slate-500 mt-1 line-clamp-2' }, t.description) : null,
-                h('div', { className: 'text-xs text-slate-400 mt-1' }, '截止：' + (t.deadline ? new Date(t.deadline).toLocaleString() : '不限时'))
-              ),
-              h('div', { className: 'flex gap-1 shrink-0' },
-                h(Btn, { size: 'sm', variant: 'outline', onClick: function () { setQsTask(t); } }, '题目管理'),
-                h(Btn, {
-                  size: 'sm', variant: 'outline',
-                  onClick: function () { setForm({ id: t.id, title: t.title, description: t.description || '', deadline: toLocalInput(t.deadline) }); }
-                }, '编辑'),
-                h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { remove(t.id); } }, '删除')
-              )
-            )
-          );
-        }),
-        h(Modal, { open: !!form, onClose: function () { setForm(null); }, title: form && form.id ? '编辑任务' : '新建任务' },
-          form ? h('div', { className: 'space-y-3' },
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '任务标题'),
-              h(Input, { value: form.title, onChange: function (e) { setForm(Object.assign({}, form, { title: e.target.value })); }, className: 'mt-1' })
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '任务描述'),
-              h(Textarea, { rows: 3, value: form.description, onChange: function (e) { setForm(Object.assign({}, form, { description: e.target.value })); }, className: 'mt-1' })
-            ),
-            h('div', null,
-              h('label', { className: 'text-xs text-slate-600' }, '截止时间（留空表示不限时）'),
-              h(Input, { type: 'datetime-local', value: form.deadline, onChange: function (e) { setForm(Object.assign({}, form, { deadline: e.target.value })); }, className: 'mt-1' })
-            ),
-            h(Btn, { onClick: save, className: 'w-full' }, '保存')
-          ) : null
-        )
-      );
-    }
-
-    function AdminUsers() {
-      var _a = useState([]), users = _a[0], setUsers = _a[1];
-      function load() {
-        db.from('profiles').select('*').order('created_at').then(function (res) { setUsers(res.data || []); });
-      }
-      useEffect(function () { load(); }, []);
-
-      function toggleSub(u) {
-        db.from('profiles').update({ is_sub_admin: !u.is_sub_admin }).eq('id', u.id).then(load);
-      }
-
-      return h('div', { className: 'space-y-3' },
-        h('h2', { className: 'text-lg font-semibold' }, '用户管理'),
-        users.map(function (u) {
-          return h(Card, { key: u.id },
-            h('div', { className: 'p-3 flex items-center justify-between' },
-              h('div', null,
-                h('div', { className: 'text-sm font-medium' }, u.email),
-                h('div', { className: 'text-xs text-slate-500 mt-0.5' }, '注册于 ' + new Date(u.created_at).toLocaleString())
-              ),
-              h('div', { className: 'flex items-center gap-2' },
-                u.is_admin ? h(Badge, null, '主管理员') : null,
-                u.is_sub_admin ? h(Badge, { gray: true }, '副管理员') : null,
-                !u.is_admin ? h(Btn, { size: 'sm', variant: 'outline', onClick: function () { toggleSub(u); } }, u.is_sub_admin ? '取消副管理员' : '设为副管理员') : null
-              )
-            )
-          );
-        })
-      );
-    }
-
-    function AdminReport() {
-      var _a = useState([]), tasks = _a[0], setTasks = _a[1];
-      var _b = useState(''), taskId = _b[0], setTaskId = _b[1];
-      var _c = useState([]), questions = _c[0], setQuestions = _c[1];
-      var _d = useState([]), responses = _d[0], setResponses = _d[1];
-
-      useEffect(function () {
-        db.from('tasks').select('*').order('created_at', { ascending: false }).then(function (res) {
-          var list = res.data || [];
-          setTasks(list);
-          if (list[0]) setTaskId(list[0].id);
-        });
-      }, []);
-
-      function load(id) {
-        if (!id) return;
-        Promise.all([
-          db.from('questions').select('*').eq('task_id', id).order('position'),
-          db.from('responses').select('*').eq('task_id', id).order('updated_at', { ascending: false })
-        ]).then(function (arr) {
-          setQuestions(arr[0].data || []);
-          setResponses(arr[1].data || []);
-        });
-      }
-      useEffect(function () { load(taskId); }, [taskId]);
-
-      useEffect(function () {
-        if (!taskId) return;
-        var ch = db.channel('resp-' + taskId)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'responses', filter: 'task_id=eq.' + taskId }, function () { load(taskId); })
-          .subscribe();
-        return function () { db.removeChannel(ch); };
-      }, [taskId]);
-
-      var stats = useMemo(function () {
-        return questions.map(function (q) {
-          var counts = {};
-          (q.options || []).forEach(function (o) { counts[o.id] = 0; });
-          responses.forEach(function (r) {
-            var v = (r.answers || {})[q.id];
-            if (v && counts[v] !== undefined) counts[v]++;
-          });
-          var total = Object.keys(counts).reduce(function (a, k) { return a + counts[k]; }, 0);
-          return { q: q, counts: counts, total: total };
-        });
-      }, [questions, responses]);
-
-      var currentTask = tasks.find(function (t) { return t.id === taskId; });
-
-      function setDeadline(respId, value) {
-        var iso = value ? new Date(value).toISOString() : null;
-        db.from('responses').update({ deadline_override: iso }).eq('id', respId).then(function () { load(taskId); });
-      }
-
-      function exportCSV() {
-        var optLabel = function (q, oid) {
-          var idx = (q.options || []).findIndex(function (x) { return x.id === oid; });
-          if (idx < 0) return '';
-          return String.fromCharCode(65 + idx) + '. ' + q.options[idx].label;
-        };
-        var lines = [];
-        lines.push(['真实姓名', '学号', '提交时间', '最后修改时间', '截止时间']
-          .concat(questions.map(function (q, i) { return 'Q' + (i + 1) + ': ' + q.text; })).map(csvEscape).join(','));
-        responses.forEach(function (r) {
-          var row = [
-            r.real_name, r.student_id,
-            new Date(r.created_at).toLocaleString(),
-            new Date(r.updated_at).toLocaleString(),
-            r.deadline_override ? new Date(r.deadline_override).toLocaleString()
-              : (currentTask && currentTask.deadline ? new Date(currentTask.deadline).toLocaleString() : '不限时')
-          ];
-          questions.forEach(function (q) { row.push(optLabel(q, (r.answers || {})[q.id])); });
-          lines.push(row.map(csvEscape).join(','));
-        });
-        lines.push('');
-        lines.push(csvEscape('统计汇总'));
-        stats.forEach(function (s, i) {
-          lines.push(csvEscape('Q' + (i + 1) + ': ' + s.q.text));
-          (s.q.options || []).forEach(function (o, j) {
-            var c = s.counts[o.id] || 0;
-            var pct = s.total ? (c / s.total * 100).toFixed(1) : '0.0';
-            lines.push(csvEscape(String.fromCharCode(65 + j) + '. ' + o.label) + ',' + c + ',' + pct + '%');
-          });
-        });
-        var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = '报告_' + ((currentTask && currentTask.title) || 'task') + '.csv';
-        a.click();
-        URL.revokeObjectURL(a.href);
-      }
-
-      return h('div', { className: 'space-y-4' },
-        h('div', { className: 'flex items-center justify-between gap-3 flex-wrap' },
-          h('h2', { className: 'text-lg font-semibold' }, '数据报告'),
-          h('div', { className: 'flex gap-2 items-center' },
-            h('select', {
-              className: 'border border-slate-300 rounded-md h-9 px-2 text-sm',
-              value: taskId,
-              onChange: function (e) { setTaskId(e.target.value); }
-            },
-              h('option', { value: '' }, '选择任务'),
-              tasks.map(function (t) { return h('option', { key: t.id, value: t.id }, t.title); })
-            ),
-            h(Btn, { size: 'sm', onClick: exportCSV, disabled: !taskId }, '一键导出报告')
-          )
-        ),
-        !taskId ? h('p', { className: 'text-sm text-slate-500' }, '请先选择任务') : null,
-        taskId ? h('div', { className: 'space-y-4' },
-          h(Card, null,
-            h('div', { className: 'p-4 border-b font-medium text-sm' }, '选项占比（实时更新）'),
-            h('div', { className: 'p-4 space-y-4' },
-              stats.map(function (s, i) {
-                return h('div', { key: s.q.id },
-                  h('div', { className: 'text-sm font-medium mb-2' }, 'Q' + (i + 1) + '. ' + s.q.text),
-                  (s.q.options || []).map(function (o, j) {
-                    var c = s.counts[o.id] || 0;
-                    var pct = s.total ? (c / s.total * 100) : 0;
-                    return h('div', { key: o.id, className: 'flex items-center gap-2 text-xs mb-1.5' },
-                      h('span', { className: 'w-40 truncate text-slate-600' }, String.fromCharCode(65 + j) + '. ' + o.label),
-                      h('div', { className: 'flex-1 bg-slate-100 rounded h-2 overflow-hidden' },
-                        h('div', { className: 'bg-slate-800 h-2 rounded transition-all', style: { width: pct + '%' } })
-                      ),
-                      h('span', { className: 'w-24 text-right text-slate-500' }, c + ' 人 · ' + pct.toFixed(1) + '%')
-                    );
-                  }),
-                  h('div', { className: 'text-xs text-slate-400 mt-1' }, '作答人数：' + s.total)
-                );
-              }),
-              stats.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '该任务暂无题目') : null
-            )
-          ),
-          h(Card, null,
-            h('div', { className: 'p-4 border-b font-medium text-sm' }, '全部作答（' + responses.length + '）'),
-            h('div', { className: 'p-4 space-y-3' },
-              responses.length === 0 ? h('p', { className: 'text-sm text-slate-500' }, '暂无作答') : null,
-              responses.map(function (r) {
-                return h('div', { key: r.id, className: 'border border-slate-200 rounded-lg p-3 text-sm' },
-                  h('div', { className: 'flex justify-between items-center flex-wrap gap-2' },
-                    h('div', null,
-                      h('span', { className: 'font-medium' }, r.real_name),
-                      h('span', { className: 'text-slate-500 ml-2 text-xs' }, r.student_id),
-                      h('span', { className: 'text-slate-400 ml-2 text-[11px]' }, '更新于 ' + new Date(r.updated_at).toLocaleString())
-                    ),
-                    h('div', { className: 'flex items-center gap-2' },
-                      h('span', { className: 'text-[11px] text-slate-500' }, '截止时间'),
-                      h('input', {
-                        type: 'datetime-local',
-                        className: 'border border-slate-300 rounded h-8 px-2 text-xs',
-                        value: toLocalInput(r.deadline_override || (currentTask && currentTask.deadline)),
-                        onChange: function (e) { setDeadline(r.id, e.target.value); }
-                      })
-                    )
-                  ),
-                  h('div', { className: 'mt-2 space-y-1 text-xs text-slate-600' },
-                    questions.filter(function (q) { return (r.answers || {})[q.id]; }).map(function (q, i) {
-                      var oid = r.answers[q.id];
-                      var idx = (q.options || []).findIndex(function (x) { return x.id === oid; });
-                      var label = idx >= 0 ? String.fromCharCode(65 + idx) + '. ' + q.options[idx].label : '—';
-                      return h('div', { key: q.id }, 'Q' + (i + 1) + ': ' + label);
-                    })
-                  )
-                );
-              })
-            )
-          )
-        ) : null
-      );
-    }
-
-    function Shell(props) {
-      var session = props.session;
-      var profile = props.profile;
-      var isStaff = profile.is_admin || profile.is_sub_admin;
-      var _a = useState(isStaff ? 'tasks-admin' : 'tasks'), tab = _a[0], setTab = _a[1];
-
-      return h('div', { className: 'min-h-screen' },
-        h('header', { className: 'bg-white border-b sticky top-0 z-30' },
-          h('div', { className: 'max-w-5xl mx-auto px-4 h-14 flex items-center justify-between' },
-            h('div', { className: 'font-semibold' }, '问卷任务系统'),
-            h('div', { className: 'flex items-center gap-2 text-sm' },
-              h('span', { className: 'text-slate-500 text-xs hidden sm:inline' }, session.user.email),
-              profile.is_admin ? h(Badge, null, '主管理员') : null,
-              profile.is_sub_admin ? h(Badge, { gray: true }, '副管理员') : null,
-              h(Btn, { size: 'sm', variant: 'ghost', onClick: function () { db.auth.signOut(); } }, '退出')
-            )
-          ),
-          isStaff ? h('div', { className: 'max-w-5xl mx-auto px-4 flex gap-1 pb-2' },
-            [['tasks-admin', '任务管理'], ['users', '用户管理'], ['report', '数据报告']].map(function (it) {
-              var k = it[0], label = it[1];
-              return h('button', {
-                key: k,
-                onClick: function () { setTab(k); },
-                className: 'px-3 py-1.5 text-sm rounded-md transition ' + (tab === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')
-              }, label);
-            })
-          ) : null
-        ),
-        h('main', { className: 'max-w-5xl mx-auto p-4 pb-16' },
-          isStaff && tab === 'tasks-admin' ? h(AdminTasks, { user: session.user }) : null,
-          isStaff && tab === 'users' ? h(AdminUsers, null) : null,
-          isStaff && tab === 'report' ? h(AdminReport, null) : null,
-          !isStaff ? h(UserTasks, { user: session.user }) : null
-        )
-      );
-    }
-
-    function App() {
-      var _a = useState(undefined), session = _a[0], setSession = _a[1];
-      var _b = useState(null), profile = _b[0], setProfile = _b[1];
-
-      useEffect(function () {
-        db.auth.getSession().then(function (res) { setSession(res.data.session || null); });
-        var sub = db.auth.onAuthStateChange(function (_e, s) { setSession(s || null); });
-        return function () { sub.data.subscription.unsubscribe(); };
-      }, []);
-
-      useEffect(function () {
-        if (!session) { setProfile(null); return; }
-        var cancelled = false;
-        function load(tries) {
-          db.from('profiles').select('*').eq('id', session.user.id).maybeSingle().then(function (res) {
-            if (cancelled) return;
-            if (res.data) { setProfile(res.data); return; }
-            if (tries < 6) setTimeout(function () { load(tries + 1); }, 500);
-          });
-        }
-        load(0);
-        return function () { cancelled = true; };
-      }, [session]);
-
-      if (session === undefined) return h(Center, null, '加载中…');
-      if (!session) return h(AuthPage, null);
-      if (!profile) return h(Center, null, '正在准备账户…');
-      return h(Shell, { session: session, profile: profile });
-    }
-
-    ReactDOM.createRoot(rootEl).render(h(App, null));
   }
+
+  function authReq(path, body){
+    return fetch(PROJECT_URL+path,{
+      method:'POST',
+      headers:{'apikey':state.sbKey,'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    }).then(function(res){
+      return res.json().then(function(data){
+        if(!res.ok){
+          throw new Error((data&&(data.msg||data.message||data.error_description||data.error))||'认证失败');
+        }
+        return data;
+      });
+    });
+  }
+
+  function startAuth(){
+    return authReq('/auth/v1/token?grant_type=password',{
+      email:state.emailInput, password:state.passInput
+    }).then(function(d){
+      state.token=d.access_token; state.refreshToken=d.refresh_token; state.user=d.user;
+      saveAuth(); state.authErr=''; return loadProfile();
+    });
+  }
+  function startSignup(){
+    return authReq('/auth/v1/signup',{
+      email:state.emailInput, password:state.passInput
+    }).then(function(d){
+      if(d.access_token){
+        state.token=d.access_token; state.refreshToken=d.refresh_token; state.user=d.user;
+        saveAuth(); return loadProfile();
+      }else{
+        state.authMsg='注册成功！如果开启了邮箱验证，请先到邮箱点确认链接，再回来登录。';
+        state.loginMode='login';
+        render();
+      }
+    });
+  }
+  function loadProfile(){
+    if(!state.user) return Promise.resolve();
+    var uidStr=state.user.id;
+    return api('/rest/v1/profiles?id=eq.'+encodeURIComponent(uidStr)+'&select=*').then(function(arr){
+      if(arr&&arr[0]){ state.profile=arr[0]; state.tab=(arr[0].is_admin||arr[0].is_sub_admin)?'tasks-admin':'tasks'; }
+      else{
+        // 兼容触发器还没生成时
+        return api('/rest/v1/profiles',{method:'POST',json:{id:uidStr,email:state.user.email},headers:{'Prefer':'return=representation'}}).then(function(r2){
+          state.profile=(r2&&r2[0])||{id:uidStr,email:state.user.email,is_admin:false,is_sub_admin:false};
+          state.tab='tasks';
+        }).catch(function(){
+          state.profile={id:uidStr,email:state.user.email,is_admin:false,is_sub_admin:false};
+          state.tab='tasks';
+        });
+      }
+    }).catch(function(){
+      state.profile={id:uidStr,email:state.user.email,is_admin:false,is_sub_admin:false};
+      state.tab='tasks';
+    });
+  }
+
+  function logout(){
+    state.token=null; state.refreshToken=null; state.user=null; state.profile=null;
+    state.openTask=null; state.qsTask=null; state.editQ=null; state.editTask=null;
+    saveAuth(); stopPoll(); render();
+  }
+
+  function stopPoll(){
+    if(state.pollTimer){clearInterval(state.pollTimer);state.pollTimer=null;}
+  }
+
+  // 路由加载
+  function enterApp(){
+    stopPoll();
+    state.loading=false;
+    if(!state.profile) return;
+    if(state.profile.is_admin||state.profile.is_sub_admin){
+      if(state.tab==='tasks-admin') loadAdminTasks();
+      else if(state.tab==='users') loadUsers();
+      else if(state.tab==='report') loadReportTasks();
+    }else{
+      loadUserTasks();
+    }
+  }
+
+  function loadAdminTasks(){
+    api('/rest/v1/tasks?select=*&order=created_at.desc').then(function(data){
+      state.tasks=data||[]; render();
+    }).catch(function(e){ alert(e.message); });
+  }
+  function loadUsers(){
+    api('/rest/v1/profiles?select=*&order=created_at.asc').then(function(data){
+      state.users=data||[]; render();
+    }).catch(function(e){ alert(e.message); });
+  }
+  function loadUserTasks(){
+    api('/rest/v1/tasks?select=*&order=created_at.desc').then(function(data){
+      state.tasks=data||[];
+      return api('/rest/v1/responses?select=task_id,deadline_override&user_id=eq.'+encodeURIComponent(state.user.id));
+    }).then(function(rs){
+      var m={}; (rs||[]).forEach(function(r){m[r.task_id]=r;});
+      state.respMap=m; render();
+    }).catch(function(e){ alert(e.message); });
+  }
+
+  // 打开任务答题
+  function openTaskForAnswer(t){
+    state.openTask=t; state.myResp=null; state.answers={};
+    state.startForm={real_name:'',student_id:''};
+    api('/rest/v1/questions?task_id=eq.'+encodeURIComponent(t.id)+'&select=*&order=position.asc').then(function(qs){
+      state.questions=qs||[];
+      return api('/rest/v1/responses?task_id=eq.'+encodeURIComponent(t.id)+'&user_id=eq.'+encodeURIComponent(state.user.id)+'&select=*');
+    }).then(function(rs){
+      if(rs&&rs[0]){
+        state.myResp=rs[0]; state.answers=rs[0].answers||{};
+      }
+      render();
+    }).catch(function(e){ alert(e.message); });
+  }
+
+  function computeVisible(questions, answers){
+    var byId={}; questions.forEach(function(q){byId[q.id]=q;});
+    var referenced={};
+    questions.forEach(function(q){ (q.options||[]).forEach(function(o){ if(o.next_question_id) referenced[o.next_question_id]=1; }); });
+    var roots=questions.filter(function(q){return !referenced[q.id];});
+    var vis={}; var queue=roots.slice(); var guard=0;
+    while(queue.length && guard++<5000){
+      var q=queue.shift();
+      if(vis[q.id]) continue;
+      vis[q.id]=1;
+      var chosen=answers[q.id];
+      if(chosen){
+        var opt=(q.options||[]).find(function(o){return o.id===chosen;});
+        if(opt&&opt.next_question_id&&byId[opt.next_question_id]) queue.push(byId[opt.next_question_id]);
+      }
+    }
+    return vis;
+  }
+
+  function beginAnswer(){
+    var n=state.startForm.real_name.trim(), s=state.startForm.student_id.trim();
+    if(!n||!s){ alert('请填写真实姓名和学号'); return; }
+    api('/rest/v1/responses',{
+      method:'POST',
+      json:{task_id:state.openTask.id,user_id:state.user.id,real_name:n,student_id:s,answers:{}},
+      headers:{'Prefer':'return=representation'}
+    }).then(function(rs){
+      state.myResp=rs[0]; state.answers={}; render();
+    }).catch(function(e){ alert(e.message); });
+  }
+
+  function pickOption(qid, oid){
+    if(!state.myResp) return;
+    var dl=state.myResp.deadline_override||state.openTask.deadline;
+    if(dl && new Date(dl)<new Date()) return;
+    state.answers[qid]=oid;
+    var vis=computeVisible(state.questions,state.answers);
+    var cleaned={};
+    Object.keys(state.answers).forEach(function(k){ if(vis[k]) cleaned[k]=state.answers[k]; });
+    state.answers=cleaned;
+    render();
+    api('/rest/v1/responses?id=eq.'+encodeURIComponent(state.myResp.id),{
+      method:'PATCH',
+      json:{answers:cleaned},
+      headers:{'Prefer':'return=representation'}
+    }).then(function(rs){
+      if(rs&&rs[0]) state.myResp=rs[0];
+    }).catch(function(e){ alert(e.message); });
+  }
+
+  // 管理员题目管理
+  function openQsManager(t){
+    state.qsTask=t; state.qsList=[];
+    api('/rest/v1/questions?task_id=eq.'+encodeURIComponent(t.id)+'&select=*&order=position.asc').then(function(qs){
+      state.qsList=qs||[]; render();
+    }).catch(function(e){ alert(e.message); });
+  }
+  function reloadQs(){
+    if(!state.qsTask) return;
+    api('/rest/v1/questions?task_id=eq.'+encodeURIComponent(state.qsTask.id)+'&select=*&order=position.asc').then(function(qs){
+      state.qsList=qs||[]; render();
+    });
+  }
+  function newQuestion(){
+    state.editQ={text:'',options:[{id:uid(),label:'',next_question_id:''}],detail_text:'',detail_images:[]};
+    render();
+  }
+  function editQuestion(q){
+    state.editQ=JSON.parse(JSON.stringify(q));
+    if(!state.editQ.options||!state.editQ.options.length) state.editQ.options=[{id:uid(),label:'',next_question_id:''}];
+    if(!state.editQ.detail_images) state.editQ.detail_images=[];
+    render();
+  }
+  function saveQuestion(){
+    var e=state.editQ; if(!e.text.trim()){alert('请填写题目文本');return;}
+    var payload={
+      text:e.text.trim(),
+      options:(e.options||[]).filter(function(o){return o.label.trim();}).map(function(o){
+        return {id:o.id,label:o.label.trim(),next_question_id:o.next_question_id||null};
+      }),
+      detail_text:e.detail_text||'',
+      detail_images:e.detail_images||[]
+    };
+    var p=e.id
+      ? api('/rest/v1/questions?id=eq.'+encodeURIComponent(e.id),{method:'PATCH',json:payload})
+      : api('/rest/v1/questions',{method:'POST',json:Object.assign({task_id:state.qsTask.id,position:state.qsList.length},payload)});
+    p.then(function(){ state.editQ=null; reloadQs(); }).catch(function(err){alert(err.message);});
+  }
+  function deleteQuestion(id){
+    if(!confirm('删除该题目？')) return;
+    api('/rest/v1/questions?id=eq.'+encodeURIComponent(id),{method:'DELETE'}).then(reloadQs);
+  }
+  function uploadImage(file){
+    if(!file||!state.editQ) return;
+    var path=Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_');
+    fetch(PROJECT_URL+'/storage/v1/object/question-images/'+encodeURIComponent(path),{
+      method:'POST',
+      headers:{
+        'apikey':state.sbKey,
+        'Authorization':'Bearer '+state.token,
+        'Content-Type':file.type||'application/octet-stream',
+        'x-upsert':'true'
+      },
+      body:file
+    }).then(function(res){
+      if(!res.ok) return res.text().then(function(t){throw new Error(t||'上传失败');});
+      var url=PROJECT_URL+'/storage/v1/object/public/question-images/'+encodeURIComponent(path);
+      state.editQ.detail_images=(state.editQ.detail_images||[]).concat([url]);
+      render();
+    }).catch(function(e){ alert(e.message); });
+  }
+  function openGallery(){
+    fetch(PROJECT_URL+'/storage/v1/object/list/question-images',{
+      method:'POST',
+      headers:{'apikey':state.sbKey,'Authorization':'Bearer '+state.token,'Content-Type':'application/json'},
+      body:JSON.stringify({prefix:'',limit:200,offset:0,sortBy:{column:'name',order:'asc'}})
+    }).then(function(res){return res.json();}).then(function(list){
+      state.galleryUrls=(list||[]).filter(function(f){return f.name&&f.name.indexOf('.')!==0;}).map(function(f){
+        return PROJECT_URL+'/storage/v1/object/public/question-images/'+encodeURIComponent(f.name);
+      });
+      state.galleryOpen=true; render();
+    }).catch(function(e){alert(e.message);});
+  }
+
+  // 管理员任务
+  function saveTask(){
+    var f=state.editTask; if(!f.title.trim()){alert('请填写标题');return;}
+    var payload={
+      title:f.title.trim(),
+      description:f.description||'',
+      deadline:f.deadline?new Date(f.deadline).toISOString():null
+    };
+    var p=f.id
+      ? api('/rest/v1/tasks?id=eq.'+encodeURIComponent(f.id),{method:'PATCH',json:payload})
+      : api('/rest/v1/tasks',{method:'POST',json:Object.assign({created_by:state.user.id},payload)});
+    p.then(function(){ state.editTask=null; loadAdminTasks(); }).catch(function(e){alert(e.message);});
+  }
+  function deleteTask(id){
+    if(!confirm('删除该任务及所有题目作答？')) return;
+    api('/rest/v1/tasks?id=eq.'+encodeURIComponent(id),{method:'DELETE'}).then(loadAdminTasks);
+  }
+
+  // 管理员用户/副管理员
+  function toggleSub(u){
+    api('/rest/v1/profiles?id=eq.'+encodeURIComponent(u.id),{
+      method:'PATCH',json:{is_sub_admin:!u.is_sub_admin}
+    }).then(loadUsers);
+  }
+
+  // 报告 + 轮询实时
+  function loadReportTasks(){
+    api('/rest/v1/tasks?select=*&order=created_at.desc').then(function(list){
+      state.tasks=list||[];
+      if(!state.reportTaskId&&list&&list[0]) state.reportTaskId=list[0].id;
+      render();
+      loadReportData();
+      startReportPoll();
+    });
+  }
+  function loadReportData(){
+    if(!state.reportTaskId) return;
+    var id=state.reportTaskId;
+    Promise.all([
+      api('/rest/v1/questions?task_id=eq.'+encodeURIComponent(id)+'&select=*&order=position.asc'),
+      api('/rest/v1/responses?task_id=eq.'+encodeURIComponent(id)+'&select=*&order=updated_at.desc')
+    ]).then(function(arr){
+      state.reportQuestions=arr[0]||[];
+      state.reportResponses=arr[1]||[];
+      render();
+    }).catch(function(){});
+  }
+  function startReportPoll(){
+    stopPoll();
+    state.pollTimer=setInterval(function(){
+      if(state.tab==='report'&&state.reportTaskId) loadReportData();
+    },3000);
+  }
+  function setUserDeadline(respId,val){
+    var iso=val?new Date(val).toISOString():null;
+    api('/rest/v1/responses?id=eq.'+encodeURIComponent(respId),{
+      method:'PATCH',json:{deadline_override:iso}
+    }).then(loadReportData);
+  }
+  function exportCSV(){
+    var qs=state.reportQuestions, rs=state.reportResponses;
+    var curTask=(state.tasks||[]).find(function(t){return t.id===state.reportTaskId;});
+    function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}
+    function optLabel(question,oid){
+      var idx=(question.options||[]).findIndex(function(x){return x.id===oid;});
+      return idx<0?'':String.fromCharCode(65+idx)+'. '+question.options[idx].label;
+    }
+    var lines=[];
+    lines.push(['真实姓名','学号','提交时间','最后修改时间','截止时间']
+      .concat(qs.map(function(x,i){return 'Q'+(i+1)+': '+x.text;})).map(q).join(','));
+    rs.forEach(function(r){
+      var row=[r.real_name,r.student_id,fmtTime(r.created_at),fmtTime(r.updated_at),
+        r.deadline_override?fmtTime(r.deadline_override):(curTask?fmtTime(curTask.deadline):'不限时')];
+      qs.forEach(function(x){row.push(optLabel(x,(r.answers||{})[x.id]));});
+      lines.push(row.map(q).join(','));
+    });
+    lines.push(''); lines.push(q('统计汇总'));
+    qs.forEach(function(x,i){
+      lines.push(q('Q'+(i+1)+': '+x.text));
+      var counts={}; (x.options||[]).forEach(function(o){counts[o.id]=0;});
+      rs.forEach(function(r){var v=(r.answers||{})[x.id];if(v&&counts[v]!==undefined)counts[v]++;});
+      var total=Object.keys(counts).reduce(function(a,k){return a+counts[k];},0);
+      (x.options||[]).forEach(function(o,j){
+        var c=counts[o.id]||0, pct=total?(c/total*100).toFixed(1):'0.0';
+        lines.push(q(String.fromCharCode(65+j)+'. '+o.label)+','+c+','+pct+'%');
+      });
+    });
+    var blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='报告_'+((curTask&&curTask.title)||'task')+'.csv';
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  // ======= 渲染 =======
+  function render(){
+    if(!state.sbKey){
+      app.innerHTML =
+        '<div class="auth-box"><div class="card"><div class="card-h">最后一步：填 Supabase 密钥</div><div class="card-b">'+
+        '<p class="muted" style="margin-top:0">去 Supabase → Project Settings → API Keys → View legacy API keys，复制 anon public 密钥（eyJ 开头）粘贴到这里。只需填一次。</p>'+
+        '<div class="field"><textarea id="keyInput" rows="3" placeholder="粘贴 eyJ 开头的 anon public 密钥"></textarea></div>'+
+        '<div id="keyErr" class="err"></div>'+
+        '<button class="btn btn-dark" style="width:100%" onclick="__saveKey()">保存并进入</button>'+
+        '</div></div></div>';
+      return;
+    }
+    if(state.loading){ app.innerHTML='<div style="padding:40px;text-align:center;color:#64748b">加载中…</div>'; return; }
+    if(!state.user){ renderAuth(); return; }
+    if(!state.profile){ app.innerHTML='<div style="padding:40px;text-align:center;color:#64748b">正在准备账户…</div>'; return; }
+
+    var isStaff=state.profile.is_admin||state.profile.is_sub_admin;
+    if(isStaff && state.qsTask){ renderQsManager(); return; }
+    if(!isStaff && state.openTask){ renderAnswer(); return; }
+
+    var html='<div class="hdr"><div class="h1">问卷任务系统</div><div style="display:flex;gap:6px;align-items:center">'+
+      (state.profile.is_admin?'<span class="badge">主管理员</span>':'')+
+      (state.profile.is_sub_admin?'<span class="badge badge-gray">副管理员</span>':'')+
+      '<button class="btn btn-sm" onclick="__logout()">退出</button></div></div>';
+
+    if(isStaff){
+      html+='<div class="tabs">'+
+        '<button class="tab '+(state.tab==='tasks-admin'?'on':'')+'" onclick="__tab(\'tasks-admin\')">任务管理</button>'+
+        '<button class="tab '+(state.tab==='users'?'on':'')+'" onclick="__tab(\'users\')">用户管理</button>'+
+        '<button class="tab '+(state.tab==='report'?'on':'')+'" onclick="__tab(\'report\')">数据报告</button>'+
+        '</div>';
+    }
+    html+='<div class="wrap">';
+    if(isStaff&&state.tab==='tasks-admin') html+=renderAdminTasks();
+    else if(isStaff&&state.tab==='users') html+=renderUsers();
+    else if(isStaff&&state.tab==='report') html+=renderReport();
+    else html+=renderUserTasks();
+    html+='</div>';
+
+    if(state.editTask) html+=renderTaskModal();
+    if(state.editQ) html+=renderQModal();
+    if(state.galleryOpen) html+=renderGalleryModal();
+    if(state.detailQ) html+=renderDetailModal();
+
+    app.innerHTML=html;
+  }
+
+  function renderAuth(){
+    var isLogin=state.loginMode==='login';
+    app.innerHTML='<div class="auth-box"><div class="card"><div class="card-h">'+(isLogin?'登录':'注册')+'</div><div class="card-b">'+
+      '<p class="muted" style="margin-top:0">第一个注册的账号自动成为主管理员</p>'+
+      '<div class="field"><label class="lbl">邮箱</label><input id="authEmail" type="email" value="'+esc(state.emailInput||'')+'"></div>'+
+      '<div class="field"><label class="lbl">密码（至少 6 位）</label><input id="authPass" type="password" value="'+esc(state.passInput||'')+'"></div>'+
+      (state.authErr?'<div class="err">'+esc(state.authErr)+'</div>':'')+
+      (state.authMsg?'<div class="ok">'+esc(state.authMsg)+'</div>':'')+
+      '<button class="btn btn-dark" style="width:100%;margin-bottom:10px" onclick="__authSubmit()">'+(isLogin?'登录':'注册')+'</button>'+
+      '<div style="text-align:center"><button class="btn-link" onclick="__toggleAuthMode()">'+(isLogin?'没有账号？去注册':'已有账号？去登录')+'</button></div>'+
+      '<div style="text-align:center;margin-top:8px"><button class="btn-link muted" onclick="__resetKey()">更换 Supabase 密钥</button></div>'+
+      '</div></div></div>';
+  }
+
+  function renderAdminTasks(){
+    var html='<div class="row" style="margin-bottom:12px"><div class="h1" style="font-size:16px">任务管理</div>'+
+      '<button class="btn btn-dark btn-sm" onclick="__newTask()">新建任务</button></div>';
+    if(!state.tasks.length) html+='<div class="muted">暂无任务</div>';
+    state.tasks.forEach(function(t){
+      html+='<div class="card"><div class="card-b row">'+
+        '<div style="min-width:160px"><div style="font-weight:600">'+esc(t.title)+'</div>'+
+        (t.description?'<div class="muted">'+esc(t.description)+'</div>':'')+
+        '<div class="muted">截止：'+fmtTime(t.deadline)+'</div></div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button class="btn btn-sm" onclick="__openQs(\''+t.id+'\')">题目管理</button>'+
+        '<button class="btn btn-sm" onclick="__editTask(\''+t.id+'\')">编辑</button>'+
+        '<button class="btn btn-sm btn-danger" onclick="__delTask(\''+t.id+'\')">删除</button>'+
+        '</div></div></div>';
+    });
+    return html;
+  }
+
+  function renderUsers(){
+    var html='<div class="h1" style="margin-bottom:12px;font-size:16px">用户管理</div>';
+    state.users.forEach(function(u){
+      html+='<div class="card"><div class="card-b row">'+
+        '<div><div style="font-weight:600">'+esc(u.email)+'</div><div class="muted">注册于 '+fmtTime(u.created_at)+'</div></div>'+
+        '<div style="display:flex;gap:6px;align-items:center">'+
+        (u.is_admin?'<span class="badge">主管理员</span>':'')+
+        (u.is_sub_admin?'<span class="badge badge-gray">副管理员</span>':'')+
+        (!u.is_admin?'<button class="btn btn-sm" onclick="__toggleSub(\''+u.id+'\')">'+(u.is_sub_admin?'取消副管理员':'设为副管理员')+'</button>':'')+
+        '</div></div></div>';
+    });
+    return html;
+  }
+
+  function renderReport(){
+    var html='<div class="row" style="margin-bottom:10px"><div class="h1" style="font-size:16px">数据报告（每3秒实时刷新）</div>'+
+      '<div style="display:flex;gap:6px;align-items:center">'+
+      '<select id="repTaskSel" style="width:auto" onchange="__changeReportTask(this.value)">'+
+      '<option value="">选择任务</option>'+
+      state.tasks.map(function(t){return '<option value="'+t.id+'" '+(t.id===state.reportTaskId?'selected':'')+'>'+esc(t.title)+'</option>';}).join('')+
+      '</select>'+
+      '<button class="btn btn-sm btn-dark" onclick="__exportCSV()" '+(state.reportTaskId?'':'disabled')+'>导出报告</button>'+
+      '</div></div>';
+    if(!state.reportTaskId) return html+'<div class="muted">请先选择任务</div>';
+
+    html+='<div class="card"><div class="card-h">选项占比</div><div class="card-b">';
+    if(!state.reportQuestions.length) html+='<div class="muted">该任务暂无题目</div>';
+    state.reportQuestions.forEach(function(q,i){
+      var counts={}; (q.options||[]).forEach(function(o){counts[o.id]=0;});
+      state.reportResponses.forEach(function(r){var v=(r.answers||{})[q.id];if(v&&counts[v]!==undefined)counts[v]++;});
+      var total=Object.keys(counts).reduce(function(a,k){return a+counts[k];},0);
+      html+='<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">Q'+(i+1)+'. '+esc(q.text)+'</div>';
+      (q.options||[]).forEach(function(o,j){
+        var c=counts[o.id]||0, pct=total?(c/total*100):0;
+        html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12px">'+
+          '<span style="width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+String.fromCharCode(65+j)+'. '+esc(o.label)+'</span>'+
+          '<div class="bar-wrap"><div class="bar" style="width:'+pct.toFixed(1)+'%"></div></div>'+
+          '<span style="width:76px;text-align:right;color:#64748b">'+c+'人 '+pct.toFixed(1)+'%</span></div>';
+      });
+      html+='<div class="muted">作答人数：'+total+'</div></div>';
+    });
+    html+='</div></div>';
+
+    html+='<div class="card"><div class="card-h">全部作答（'+state.reportResponses.length+'）</div><div class="card-b">';
+    if(!state.reportResponses.length) html+='<div class="muted">暂无作答</div>';
+    var curTask=(state.tasks||[]).find(function(t){return t.id===state.reportTaskId;});
+    state.reportResponses.forEach(function(r){
+      html+='<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">'+
+        '<div class="row"><div><b>'+esc(r.real_name)+'</b> <span class="muted">'+esc(r.student_id)+' · 更新于 '+fmtTime(r.updated_at)+'</span></div>'+
+        '<div style="display:flex;gap:4px;align-items:center"><span class="muted">截止时间</span>'+
+        '<input type="datetime-local" style="width:auto;padding:4px 6px;font-size:12px" value="'+toLocalInput(r.deadline_override||(curTask&&curTask.deadline))+'" onchange="__setDeadline(\''+r.id+'\',this.value)"></div></div>';
+      html+='<div style="margin-top:6px;font-size:12px;color:#475569">';
+      state.reportQuestions.forEach(function(q,i){
+        var oid=(r.answers||{})[q.id]; if(!oid) return;
+        var idx=(q.options||[]).findIndex(function(x){return x.id===oid;});
+        var label=idx>=0?String.fromCharCode(65+idx)+'. '+q.options[idx].label:'—';
+        html+='<div>Q'+(i+1)+': '+esc(label)+'</div>';
+      });
+      html+='</div></div>';
+    });
+    html+='</div></div>';
+    return html;
+  }
+
+  function renderUserTasks(){
+    var html='<div class="h1" style="margin-bottom:12px;font-size:16px">任务列表</div>';
+    if(!state.tasks.length) html+='<div class="muted">暂无任务</div>';
+    state.tasks.forEach(function(t){
+      var dl=(state.respMap&&state.respMap[t.id]&&state.respMap[t.id].deadline_override)||t.deadline;
+      var expired=dl?new Date(dl)<new Date():false;
+      html+='<div class="card"><div class="card-b row" style="cursor:pointer" onclick="__openTask(\''+t.id+'\')">'+
+        '<div><div style="font-weight:600">'+esc(t.title)+'</div><div class="muted">截止：'+fmtTime(dl)+'</div></div>'+
+        '<span class="badge '+(expired?'badge-gray':'')+'">'+(expired?'已截止':'进行中')+'</span>'+
+        '</div></div>';
+    });
+    return html;
+  }
+
+  function renderAnswer(){
+    var t=state.openTask;
+    if(!state.myResp){
+      return '<div style="margin-bottom:10px"><button class="btn btn-sm" onclick="__backTasks()">← 返回</button></div>'+
+        '<div class="card"><div class="card-h">'+esc(t.title)+'</div><div class="card-b">'+
+        (t.description?'<p class="muted">'+esc(t.description)+'</p>':'')+
+        '<p>开始答题前请填写真实姓名与学号：</p>'+
+        '<div class="field"><label class="lbl">真实姓名</label><input id="stName" value="'+esc(state.startForm.real_name)+'" oninput="state.startForm.real_name=this.value"></div>'+
+        '<div class="field"><label class="lbl">学号</label><input id="stId" value="'+esc(state.startForm.student_id)+'" oninput="state.startForm.student_id=this.value"></div>'+
+        '<button class="btn btn-dark" style="width:100%" onclick="__beginAnswer()">开始答题</button>'+
+        '</div></div>';
+    }
+    var dl=state.myResp.deadline_override||t.deadline;
+    var expired=dl?new Date(dl)<new Date():false;
+    var vis=computeVisible(state.questions,state.answers);
+    var shown=state.questions.filter(function(q){return vis[q.id];});
+    var html='<div class="row" style="margin-bottom:10px"><button class="btn btn-sm" onclick="__backTasks()">← 返回</button>'+
+      '<span class="muted">'+esc(state.myResp.real_name)+' · '+esc(state.myResp.student_id)+' · '+(expired?'已截止只读':'截止 '+fmtTime(dl))+'</span></div>'+
+      '<div class="h1" style="margin-bottom:10px">'+esc(t.title)+'</div>';
+    if(expired) html+='<div class="card" style="background:#fffbeb;border-color:#fde68a"><div class="card-b" style="color:#92400e;font-size:12px">已过截止时间，仅可查看，无法修改选项。</div></div>';
+    if(!shown.length) html+='<div class="muted">该任务暂无题目</div>';
+    shown.forEach(function(q,i){
+      html+='<div class="card"><div class="card-h"><span>'+(i+1)+'. '+esc(q.text)+'</span>'+
+        ((q.detail_text||(q.detail_images&&q.detail_images.length))?'<button class="btn btn-sm" onclick="__showDetail(\''+q.id+'\')">查看详情</button>':'')+
+        '</div><div class="card-b">';
+      (q.options||[]).forEach(function(o,j){
+        var on=state.answers[q.id]===o.id;
+        html+='<button class="opt '+(on?'on':'')+'" '+(expired?'disabled':'')+' onclick="__pick(\''+q.id+'\',\''+o.id+'\')">'+
+          String.fromCharCode(65+j)+'. '+esc(o.label)+'</button>';
+      });
+      html+='</div></div>';
+    });
+    return html;
+  }
+
+  function renderQsManager(){
+    var t=state.qsTask;
+    var html='<div style="margin-bottom:10px"><button class="btn btn-sm" onclick="__closeQs()">← 返回任务列表</button></div>'+
+      '<div class="row" style="margin-bottom:12px"><div class="h1" style="font-size:16px">'+esc(t.title)+' · 题目管理</div>'+
+      '<button class="btn btn-dark btn-sm" onclick="__newQ()">新增题目</button></div>';
+    if(!state.qsList.length) html+='<div class="muted">还没有题目</div>';
+    state.qsList.forEach(function(q,i){
+      html+='<div class="card"><div class="card-b row">'+
+        '<div><div style="font-weight:600">'+(i+1)+'. '+esc(q.text)+'</div>'+
+        '<div class="muted">'+(q.options||[]).length+' 个选项'+((q.detail_images&&q.detail_images.length)?' · '+q.detail_images.length+' 张详情图':'')+'</div></div>'+
+        '<div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="__editQ(\''+q.id+'\')">编辑</button>'+
+        '<button class="btn btn-sm btn-danger" onclick="__delQ(\''+q.id+'\')">删除</button></div>'+
+        '</div></div>';
+    });
+    return html;
+  }
+
+  function renderTaskModal(){
+    var f=state.editTask;
+    return '<div class="modal-mask" onclick="__closeTaskModal(event)"><div class="modal" onclick="event.stopPropagation()">'+
+      '<div class="modal-h"><span>'+(f.id?'编辑任务':'新建任务')+'</span><button class="btn btn-sm" onclick="__closeTaskModal()">×</button></div>'+
+      '<div class="modal-b">'+
+      '<div class="field"><label class="lbl">任务标题</label><input value="'+esc(f.title)+'" oninput="state.editTask.title=this.value"></div>'+
+      '<div class="field"><label class="lbl">任务描述</label><textarea rows="3" oninput="state.editTask.description=this.value">'+esc(f.description||'')+'</textarea></div>'+
+      '<div class="field"><label class="lbl">截止时间（留空不限时）</label><input type="datetime-local" value="'+esc(f.deadline||'')+'" oninput="state.editTask.deadline=this.value"></div>'+
+      '<button class="btn btn-dark" style="width:100%" onclick="__saveTask()">保存</button>'+
+      '</div></div></div>';
+  }
+
+  function renderQModal(){
+    var e=state.editQ;
+    var optsHtml=(e.options||[]).map(function(o,idx){
+      return '<div class="q-opt-row">'+
+        '<span class="muted" style="width:16px">'+String.fromCharCode(65+idx)+'</span>'+
+        '<input value="'+esc(o.label)+'" placeholder="选项文字" oninput="__editOptLabel(\''+o.id+'\',this.value)">'+
+        '<select style="width:120px" onchange="__editOptNext(\''+o.id+'\',this.value)">'+
+        '<option value="">不跳转</option>'+
+        state.qsList.filter(function(q){return q.id!==e.id;}).map(function(q){
+          return '<option value="'+q.id+'" '+(o.next_question_id===q.id?'selected':'')+'>'+esc(q.text.slice(0,12))+'</option>';
+        }).join('')+
+        '</select>'+
+        '<button class="btn btn-sm" onclick="__delOpt(\''+o.id+'\')">删</button>'+
+        '</div>';
+    }).join('');
+    var imgsHtml=(e.detail_images||[]).map(function(u){
+      return '<div style="position:relative;display:inline-block;margin:4px">'+
+        '<img class="thumb" src="'+esc(u)+'">'+
+        '<button style="position:absolute;top:-6px;right:-6px;border:1px solid #cbd5e1;background:#fff;border-radius:99px;width:20px;height:20px;line-height:1" onclick="__delImg(\''+esc(u)+'\')">×</button></div>';
+    }).join('');
+    return '<div class="modal-mask" onclick="__closeQModal(event)"><div class="modal" onclick="event.stopPropagation()">'+
+      '<div class="modal-h"><span>'+(e.id?'编辑题目':'新增题目')+'</span><button class="btn btn-sm" onclick="__closeQModal()">×</button></div>'+
+      '<div class="modal-b">'+
+      '<div class="field"><label class="lbl">题目文本</label><textarea rows="2" oninput="state.editQ.text=this.value">'+esc(e.text)+'</textarea></div>'+
+      '<div class="field"><label class="lbl">选项（右侧可设置选中后跳转到哪个问题）</label>'+optsHtml+
+      '<button class="btn btn-sm" onclick="__addOpt()">添加选项</button></div>'+
+      '<div class="field"><label class="lbl">详情文字（显示在图片上方）</label><textarea rows="3" oninput="state.editQ.detail_text=this.value">'+esc(e.detail_text||'')+'</textarea></div>'+
+      '<div class="field"><label class="lbl">详情图片</label><div>'+imgsHtml+'</div>'+
+      '<div style="display:flex;gap:8px;margin-top:8px;align-items:center">'+
+      '<label class="btn btn-sm" style="margin:0">上传图片<input type="file" accept="image/*" style="display:none" onchange="__uploadFile(this.files[0]);this.value=\'\'"></label>'+
+      '<button class="btn btn-sm" onclick="__openGallery()">从图库选择</button></div></div>'+
+      '<button class="btn btn-dark" style="width:100%" onclick="__saveQ()">保存题目</button>'+
+      '</div></div></div>';
+  }
+
+  function renderGalleryModal(){
+    var imgs=state.galleryUrls.map(function(u){
+      return '<img class="thumb" style="width:100%;height:96px;cursor:pointer" src="'+esc(u)+'" onclick="__pickGallery(\''+esc(u)+'\')">';
+    }).join('');
+    return '<div class="modal-mask" onclick="__closeGallery(event)"><div class="modal" onclick="event.stopPropagation()">'+
+      '<div class="modal-h"><span>图库</span><button class="btn btn-sm" onclick="__closeGallery()">×</button></div>'+
+      '<div class="modal-b">'+(imgs?'<div class="grid2">'+imgs+'</div>':'<div class="muted">图库为空，请先上传图片</div>')+'</div></div></div>';
+  }
+
+  function renderDetailModal(){
+    var q=state.detailQ;
+    return '<div class="modal-mask" onclick="__closeDetail(event)"><div class="modal" onclick="event.stopPropagation()">'+
+      '<div class="modal-h"><span>题目详情</span><button class="btn btn-sm" onclick="__closeDetail()">×</button></div>'+
+      '<div class="modal-b">'+
+      (q.detail_text?'<p style="white-space:pre-wrap;margin-top:0">'+esc(q.detail_text)+'</p>':'')+
+      (q.detail_images&&q.detail_images.length?'<div class="grid2">'+q.detail_images.map(function(u){return '<img src="'+esc(u)+'" style="width:100%;height:140px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0">';}).join('')+'</div>':'')+
+      '</div></div></div>';
+  }
+
+  // ======= 全局事件 =======
+  window.__saveKey=function(){
+    var v=document.getElementById('keyInput').value.trim();
+    if(v.length<20){document.getElementById('keyErr').textContent='密钥长度不对，请复制完整 anon public 密钥';return;}
+    localStorage.setItem(KEY_STORE,v); state.sbKey=v; state.loading=true; render(); bootSession();
+  };
+  window.__resetKey=function(){ localStorage.removeItem(KEY_STORE); state.sbKey=''; render(); };
+  window.__authSubmit=function(){
+    state.emailInput=document.getElementById('authEmail').value.trim();
+    state.passInput=document.getElementById('authPass').value;
+    state.authErr=''; state.authMsg='';
+    if(!state.emailInput||!state.passInput){state.authErr='请填写邮箱和密码';render();return;}
+    var p=state.loginMode==='login'?startAuth():startSignup();
+    p.then(function(){ state.loading=false; enterApp(); }).catch(function(e){ state.authErr=e.message; render(); });
+  };
+  window.__toggleAuthMode=function(){ state.loginMode=state.loginMode==='login'?'signup':'login'; state.authErr=''; state.authMsg=''; render(); };
+  window.__logout=logout;
+  window.__tab=function(k){ state.tab=k; stopPoll(); render(); enterApp(); };
+  window.__openTask=function(id){ var t=state.tasks.find(function(x){return x.id===id;}); if(t) openTaskForAnswer(t); };
+  window.__backTasks=function(){ state.openTask=null; state.myResp=null; state.questions=[]; loadUserTasks(); render(); };
+  window.__beginAnswer=beginAnswer;
+  window.__pick=pickOption;
+  window.__showDetail=function(qid){ state.detailQ=state.questions.find(function(q){return q.id===qid;}); render(); };
+  window.__closeDetail=function(){ state.detailQ=null; render(); };
+
+  window.__newTask=function(){ state.editTask={title:'',description:'',deadline:''}; render(); };
+  window.__editTask=function(id){ var t=state.tasks.find(function(x){return x.id===id;}); if(t) state.editTask={id:t.id,title:t.title,description:t.description||'',deadline:toLocalInput(t.deadline)}; render(); };
+  window.__saveTask=saveTask;
+  window.__delTask=deleteTask;
+  window.__closeTaskModal=function(e){ if(e&&e.target!==e.currentTarget) return; state.editTask=null; render(); };
+
+  window.__openQs=function(id){ var t=state.tasks.find(function(x){return x.id===id;}); if(t) openQsManager(t); };
+  window.__closeQs=function(){ state.qsTask=null; loadAdminTasks(); render(); };
+  window.__newQ=newQuestion;
+  window.__editQ=function(id){ var q=state.qsList.find(function(x){return x.id===id;}); if(q) editQuestion(q); };
+  window.__saveQ=saveQuestion;
+  window.__delQ=deleteQuestion;
+  window.__closeQModal=function(e){ if(e&&e.target!==e.currentTarget) return; state.editQ=null; render(); };
+  window.__addOpt=function(){ state.editQ.options.push({id:uid(),label:'',next_question_id:''}); render(); };
+  window.__delOpt=function(oid){ state.editQ.options=state.editQ.options.filter(function(x){return x.id!==oid;}); render(); };
+  window.__editOptLabel=function(oid,v){ state.editQ.options=state.editQ.options.map(function(x){return x.id===oid?Object.assign({},x,{label:v}):x;}); };
+  window.__editOptNext=function(oid,v){ state.editQ.options=state.editQ.options.map(function(x){return x.id===oid?Object.assign({},x,{next_question_id:v}):x;}); };
+  window.__delImg=function(u){ state.editQ.detail_images=(state.editQ.detail_images||[]).filter(function(x){return x!==u;}); render(); };
+  window.__uploadFile=uploadImage;
+  window.__openGallery=openGallery;
+  window.__pickGallery=function(u){
+    if(state.editQ&&(state.editQ.detail_images||[]).indexOf(u)<0){
+      state.editQ.detail_images=(state.editQ.detail_images||[]).concat([u]);
+    }
+    state.galleryOpen=false; render();
+  };
+  window.__closeGallery=function(e){ if(e&&e.target!==e.currentTarget) return; state.galleryOpen=false; render(); };
+
+  window.__toggleSub=function(id){ var u=state.users.find(function(x){return x.id===id;}); if(u) toggleSub(u); };
+  window.__changeReportTask=function(id){ state.reportTaskId=id; render(); loadReportData(); startReportPoll(); };
+  window.__setDeadline=setUserDeadline;
+  window.__exportCSV=exportCSV;
+
+  // 启动
+  function bootSession(){
+    state.loading=true;
+    if(!state.sbKey){ state.loading=false; render(); return; }
+    if(loadAuth()&&state.token){
+      api('/auth/v1/user').then(function(u){
+        state.user=u; return loadProfile();
+      }).then(function(){
+        state.loading=false; enterApp();
+      }).catch(function(){
+        state.token=null; state.user=null; saveAuth();
+        state.loading=false; render();
+      });
+    }else{
+      state.loading=false; render();
+    }
+  }
+  bootSession();
 })();
 </script>
 </body>
